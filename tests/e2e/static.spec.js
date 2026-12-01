@@ -82,6 +82,7 @@ test('text people type is shown as text, never run as code', async ({ page }) =>
     'openManualInputModal()', 'openStartYearModal()', '(state.search="X", state.searchOpen=true, renderTopbar())', 'openCopilot()',
     'openInitiativeView("i1")', 'openInitiativeModal("i1")', 'shareInitiative("i1")', 'sharePrepItem("p1")', 'sharePrepQueue()',
     '(setView("historical"), openHistoricalCompare())',
+    '(setView("historical"), setHistoricalYear(2024))', '(setHistView("group","sector"), render())', '(setHistView("group","month"), setHistCell(1, state.opportunities[0].sector))',
     '(setView("meetings"), openMeeting("mt2"))', 'openMeetingCompare("mt2","mt1")', 'shareMeeting("mt2")', '(setView("meetings"), closeMeeting())', 'openNewMeetingModal()', 'openAddMeetingItemModal("mt2")', '(setView("historical"), openHistoricalCompare(), setCmp("by","client"))',
   ];
   for (const js of actions) {

@@ -26,7 +26,7 @@ const PAGE_META = {
   analytics:{title:'Performance & Analytics', sub:'Hit rate, country, department and seasonality analysis'},
   team:{title:'Business Development Calibers', sub:"Who's working on what, and who has room this week"},
   forecast:{title:'Pipeline Forecast', sub:()=>`Weighted ${CURRENT_YEAR()} revenue outlook by quarter`},
-  historical:{title:'Historical Business', sub:'Trajectory of prior years — closed pipeline by year'},
+  historical:{title:'Historical Business', sub:'Proposals by year, month and sector'},
   contacts:{title:'Contacts', sub:'Client and industry contacts across every relationship'},
   initiatives:{title:'BD Initiatives', sub:'Sector pushes and campaigns running outside the direct pipeline'},
   settings:{title:'Settings', sub:'Workspace-wide configuration'},

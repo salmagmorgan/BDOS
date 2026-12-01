@@ -15,6 +15,7 @@ Added since the artifact:
 
 - BD Initiatives have a plan, steps and key milestones (each with dates and a responsible person), a log of dated notes, and export as a report (PDF) or to Excel.
 - Historical Business has a Compare years button: year against year by sector or by client, with sent, won and hit rate, and an Excel export.
+- Historical Business shows each year (including the current year to date) by month and sector: a grid of proposals per sector per month (number, value sent or value won), where any cell, month or sector lists its proposals, and a proposal list with month, sector and status filters, grouping by month or sector, and an Excel export.
 - Proposals to Prepare & Submit can be shared via Outlook, one proposal or the whole list. Team members have an email address in BD Calibers for this.
 - BD Updates Meeting (right under Executive Center): each meeting starts with the top-potential open proposals on the agenda. For each one the team writes discussion notes and next steps (who, by when, done). Open steps carry over to the next meeting, last meeting's notes sit beside this meeting's, and any meeting can be compared with an earlier one. Meetings export as a report (PDF), to Excel, or go out via Outlook.
 - Performance & Analytics exports as a report (PDF) or to Excel (the numbers behind every chart).

@@ -93,7 +93,7 @@ test('viewers can open an initiative and export it, but not edit it', async ({ p
 
 test('Historical Business compares two years by sector and by client', async ({ page }) => {
   await signIn(page);
-  await page.evaluate(() => setView('historical'));
+  await page.evaluate(() => { setView('historical'); setHistoricalYear(2025); });
   await page.getByRole('button', { name: 'Compare years' }).click();
   await expect(page.locator('.panel-title')).toContainText('Sectors: 2024 vs 2025');
   await expect(page.locator('#view-root')).toContainText('Real Estate');
@@ -390,4 +390,33 @@ test('the light view can be switched on and is remembered', async ({ page }) => 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: 'Switch theme' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('Historical Business shows proposals by year, month and sector, and lists any cell', async ({ page }) => {
+  await signIn(page);
+  await page.evaluate(() => setView('historical'));
+  await page.getByText('2025', { exact: true }).click();
+  const grid = page.locator('.ms-grid');
+  await expect(grid).toContainText('Real Estate');
+  // the grid's numbers add up to the year's proposals
+  const counts = await page.evaluate(() => {
+    const y = 2025, list = state.opportunities.filter((o) => oppYear(o) === y);
+    const re = list.filter((o) => o.sector === 'Real Estate' && oppMonth(o) === 3).length;
+    return { total: list.length, re };
+  });
+  await expect(grid.locator('tr', { hasText: 'Total' }).last()).toContainText(String(counts.total));
+  // click a cell: the list shows exactly that month and sector
+  await grid.locator('tr', { hasText: 'Real Estate' }).locator('td').nth(3).click();
+  const rows = page.locator('#hist-proposals tbody tr.row');
+  await expect(rows).toHaveCount(counts.re);
+  await expect(page.locator('#hist-proposals')).toContainText(`${counts.re} shown`);
+  await page.getByLabel('Group by').selectOption('sector');
+  await expect(page.locator('#hist-proposals tbody')).toContainText('Real Estate ·');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByLabel('Group by').selectOption('month');
+  await expect(page.locator('#hist-proposals tbody')).toContainText('Jan 2025 ·');
+  const download = page.waitForEvent('download');
+  await page.locator('#hist-proposals').getByRole('button', { name: 'Excel' }).click();
+  expect((await download).suggestedFilename()).toBe('BDOS_2025_by_month_and_sector.xlsx');
+  await page.evaluate(() => { state.histView = null; });
 });
