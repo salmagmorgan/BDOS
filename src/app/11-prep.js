@@ -186,6 +186,7 @@ async function confirmSubmitWithAttachments(id, skip){
     probability: potential, owner: p.owner||'', createdDate: yearDefaultDate(),
     expectedCloseDate: p.dueDate||'', notes: p.notes||'', consultingShare:0, pulseShare:0
   };
+  rec.addedAt = Date.now();
   state.opportunities.unshift(rec);
   saveKey('bdos:opportunities', state.opportunities);
   state.prepItems = (state.prepItems||[]).filter(x=>x.id!==id);

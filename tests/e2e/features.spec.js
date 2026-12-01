@@ -211,15 +211,15 @@ test('BD updates meetings: notes and next steps, carried over and compared with 
   await page.getByRole('button', { name: 'Start meeting' }).click();
   await expect(page.locator('#view-root')).toContainText('BD Updates Meeting — Nov 17, 2026');
 
-  const first = page.locator('#view-root .panel').nth(1);
+  const first = page.locator('#view-root .meeting-item').first();
   const name = (await first.locator('.panel-title').innerText()).replace(/^1\. /, '');
   await first.locator('textarea').fill('Client wants a revised scope; decision in December.');
   await first.locator('textarea').blur();
   await first.getByRole('button', { name: 'Add next step' }).click();
-  await page.locator('#view-root .panel').nth(1).getByLabel('Next step').fill('Send the revised scope');
-  await page.locator('#view-root .panel').nth(1).getByLabel('Next step').blur();
-  await page.locator('#view-root .panel').nth(1).getByLabel('By when').fill('2026-11-24');
-  await page.locator('#view-root .panel').nth(1).getByLabel('By when').blur();
+  await page.locator('#view-root .meeting-item').first().getByLabel('Next step').fill('Send the revised scope');
+  await page.locator('#view-root .meeting-item').first().getByLabel('Next step').blur();
+  await page.locator('#view-root .meeting-item').first().getByLabel('By when').fill('2026-11-24');
+  await page.locator('#view-root .meeting-item').first().getByLabel('By when').blur();
   await settled(page);
 
   // Next meeting: the open step carries over and last meeting's notes sit beside the new ones.
@@ -229,7 +229,7 @@ test('BD updates meetings: notes and next steps, carried over and compared with 
   await page.fill('#mt-date', '2026-12-01');
   await expect(page.locator('.modal')).toContainText('From last meeting');
   await page.getByRole('button', { name: 'Start meeting' }).click();
-  const card = page.locator('#view-root .panel', { hasText: name }).first();
+  const card = page.locator('#view-root .meeting-item', { hasText: name }).first();
   await expect(card).toContainText('Last meeting · Nov 17, 2026');
   await expect(card).toContainText('Client wants a revised scope');
   await expect(card.getByLabel('Next step')).toHaveValue('Send the revised scope');
@@ -334,4 +334,60 @@ test('Data Management updates a year from the proposal tracker: preview first, t
   // Put the record back as it was for the tests that follow.
   await page.evaluate((o) => { const i = state.opportunities.findIndex((x) => x.id === o.id); state.opportunities[i] = o; state.opportunities = state.opportunities.filter((x) => x.name !== 'E2E Tracker Newcomer'); saveKey('bdos:opportunities', state.opportunities); }, existing);
   await settled(page);
+});
+
+test('meeting picker sorts by latest added (or any of six orders, with a second sort) and filters in layers', async ({ page }) => {
+  await signIn(page);
+  await page.evaluate(() => { localStorage.removeItem('bdos-ui:meetingView'); setView('meetings'); });
+  await page.getByRole('button', { name: 'New meeting' }).first().click();
+  const names = () => page.locator('#mt-list label b').allInnerTexts();
+  // default: latest added first
+  const latest = await page.evaluate(() => state.opportunities.filter((o) => OPEN_STAGES.includes(o.stage)).sort((a, b) => addedRank(b) - addedRank(a))[0].name);
+  expect((await names())[0]).toBe(latest);
+  await page.getByLabel('Sort by').selectOption('fee');
+  const byFee = await page.evaluate(() => state.opportunities.filter((o) => OPEN_STAGES.includes(o.stage)).sort((a, b) => (b.value || 0) - (a.value || 0))[0].name);
+  expect((await names())[0]).toBe(byFee);
+  // two filters at once
+  const ticked = await page.locator('.mt-pick:checked').count();
+  await page.getByLabel('Department').selectOption('Consulting');
+  await page.getByLabel('Owner').selectOption('Mostafa Serag');
+  const shown = await page.evaluate(() => [...document.querySelectorAll('.mt-pick')].map((el) => state.opportunities.find((o) => o.id === el.value)));
+  expect(shown.length).toBeGreaterThan(0);
+  expect(shown.every((o) => o.serviceLine === 'Consulting' && o.owner === 'Mostafa Serag')).toBe(true);
+  await expect(page.locator('#mt-count')).toContainText(`${ticked} proposals ticked`);   // ticks survive filtering
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
+  await page.evaluate(() => { localStorage.removeItem('bdos-ui:meetingView'); closeModal(); });
+});
+
+test('Executive Center: company target hidden until turned on in Settings; summary collapses', async ({ page }) => {
+  await signIn(page);
+  await page.evaluate(() => setView('dashboard'));
+  await expect(page.locator('#view-root')).not.toContainText('Company Target');
+  await expect(page.locator('.hero-banner')).not.toContainText('Target Progress');
+  await expect(page.locator('.hero-banner')).toContainText('Won in');
+  await page.getByRole('button', { name: /Hide summary/ }).click();
+  await expect(page.locator('.hero-banner')).toHaveClass(/collapsed/);
+  await page.reload();
+  await expect(page.locator('.hero-banner')).toHaveClass(/collapsed/);   // remembered
+  await page.getByRole('button', { name: /Show summary/ }).click();
+  await page.evaluate(() => setView('settings'));
+  await page.locator('#set-show-target').check();
+  await page.evaluate(() => setView('dashboard'));
+  await expect(page.locator('#view-root')).toContainText('Company Target');
+  await page.evaluate(() => setView('settings'));
+  await page.locator('#set-show-target').uncheck();
+  await settled(page);
+});
+
+test('the light view can be switched on and is remembered', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Switch theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector('.panel')).backgroundColor);
+  expect(bg).toBe('rgb(255, 255, 255)');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: 'Switch theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });

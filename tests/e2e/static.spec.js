@@ -125,3 +125,24 @@ test('Team Access is listed and explains how to turn it on when there is no serv
   await expect(page.locator('#view-root')).toContainText('Team Access is off in this copy');
   await expect(page.locator('#view-root')).toContainText('BDOS_SETUP_PASSWORD');
 });
+
+test('every page fits an iPhone screen, with the menu behind a button', async ({ browser }) => {
+  const { devices } = await import('@playwright/test');
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], baseURL: test.info().project.use.baseURL });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await page.fill('#who-name', 'Phone User');
+  await page.getByRole('button', { name: 'Enter Workspace' }).click();
+  await expect(page.locator('.sidebar')).not.toBeInViewport();
+  for (const v of VIEWS.concat(['meetings', 'access'])) {
+    await page.evaluate((v) => setView(v), v);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, v).toBeLessThanOrEqual(390);
+  }
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.locator('.sidebar')).toBeInViewport();
+  await page.locator('.nav-item', { hasText: 'Contacts' }).click();
+  await expect(page.locator('.sidebar')).not.toBeInViewport();
+  await expect(page.locator('.page-title')).toHaveText('Contacts');
+  await ctx.close();
+});

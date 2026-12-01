@@ -69,6 +69,58 @@ function renderMeetings(){
 function openMeeting(id){ state.meetingId = id; render(); window.scrollTo(0,0); }
 function closeMeeting(){ state.meetingId = null; render(); }
 
+/* ---------- sorting and filtering proposals ---------- */
+/** When a proposal was added to BDOS (newer = larger). Uses the recorded time, else the id. */
+function addedRank(o){
+  if(o.addedAt) return o.addedAt;
+  const m = /^opp_([0-9a-z]{8,9})[0-9a-z]{0,5}$/.exec(o.id||'');          // ids made in the app: opp_<time><random>
+  if(m){ const t = parseInt(m[1], 36); if(t > 1.5e12 && t < 4e12) return t; }
+  const s = /^opp_(\d{4})_(\d+)$/.exec(o.id||'');                          // tracker ids: opp_<year>_<row>
+  const base = Date.parse((o.createdDate||'2000-01-01')+'T00:00:00') || 0;
+  return base + (s ? Number(s[2]) : 0);
+}
+const MEETING_SORTS = {
+  added:    {label:'Latest added',            cmp:(a,b)=>addedRank(b)-addedRank(a)},
+  fee:      {label:'Largest fee',             cmp:(a,b)=>(Number(b.value)||0)-(Number(a.value)||0)},
+  likely:   {label:'Highest likelihood',      cmp:(a,b)=>(Number(b.probability)||0)-(Number(a.probability)||0)},
+  month:    {label:'Most recent month',       cmp:(a,b)=>String(b.expectedCloseDate||b.createdDate||'').localeCompare(String(a.expectedCloseDate||a.createdDate||''))},
+  client:   {label:'Client A–Z',              cmp:(a,b)=>String(a.client||'').localeCompare(String(b.client||''))},
+  owner:    {label:'Owner A–Z',               cmp:(a,b)=>String(a.owner||'').localeCompare(String(b.owner||''))},
+};
+function meetingView(){ return Object.assign({sort1:'added', sort2:'fee', dept:'All', owner:'All', sector:'All', status:'open', potential:'All'}, uiPref('meetingView')||{}); }
+function setMeetingView(k, v){
+  const cur = meetingView(); cur[k] = v; setUiPref('meetingView', cur);
+  if(document.getElementById('mt-list')) renderMeetingPicker(); else render();
+}
+function sortAndFilterOpps(list, f){
+  const t = state.highPotentialThreshold || 1000000;
+  const out = list.filter(o=>
+    (f.dept==='All' || o.serviceLine===f.dept) &&
+    (f.owner==='All' || o.owner===f.owner) &&
+    (f.sector==='All' || o.sector===f.sector) &&
+    (f.potential==='All' || (f.potential==='high' ? (Number(o.value)||0) >= t : (Number(o.probability)||0) >= 80)));
+  const c1 = (MEETING_SORTS[f.sort1]||MEETING_SORTS.added).cmp, c2 = f.sort2 && f.sort2!=='none' && MEETING_SORTS[f.sort2] ? MEETING_SORTS[f.sort2].cmp : ()=>0;
+  return out.sort((a,b)=>c1(a,b) || c2(a,b));
+}
+/** Sort and filter controls, shared by the new-meeting picker and the meeting page. */
+function meetingControlsHTML(f, {withStatus}={}){
+  const opt = (k, v, label) => `<option value="${esc(v)}" ${f[k]===v?'selected':''}>${esc(label)}</option>`;
+  const sortSel = (k, allowNone) => `<select class="select" onchange="setMeetingView('${k}', this.value)" aria-label="${k==='sort1'?'Sort by':'Then by'}">${allowNone?opt(k,'none','No second sort'):''}${Object.entries(MEETING_SORTS).map(([v,s])=>opt(k, v, s.label)).join('')}</select>`;
+  const owners = [...new Set(state.opportunities.filter(o=>OPEN_STAGES.includes(o.stage)||oppYear(o)===CURRENT_YEAR()).map(o=>o.owner).filter(Boolean))].sort();
+  return `<div class="filter-bar" style="margin-bottom:8px;">
+      <span style="font-size:12px;color:var(--text-3);">Sort by</span>${sortSel('sort1')}<span style="font-size:12px;color:var(--text-3);">then</span>${sortSel('sort2', true)}
+    </div>
+    <div class="filter-bar" style="margin-bottom:10px;">
+      <span style="font-size:12px;color:var(--text-3);">Show</span>
+      ${withStatus?`<select class="select" onchange="setMeetingView('status', this.value)" aria-label="Status">${opt('status','open',`Open proposals in ${CURRENT_YEAR()}`)}${opt('status','openAll','Open proposals, all years')}${opt('status','year',`All ${CURRENT_YEAR()} proposals`)}</select>`:''}
+      <select class="select" onchange="setMeetingView('dept', this.value)" aria-label="Department">${opt('dept','All','All departments')}${SERVICE_LINES.map(d=>opt('dept', d, d)).join('')}</select>
+      <select class="select" onchange="setMeetingView('owner', this.value)" aria-label="Owner">${opt('owner','All','All owners')}${owners.map(o=>opt('owner', o, o)).join('')}</select>
+      <select class="select" onchange="setMeetingView('sector', this.value)" aria-label="Sector">${opt('sector','All','All sectors')}${SECTORS.map(s=>opt('sector', s, s)).join('')}</select>
+      <select class="select" onchange="setMeetingView('potential', this.value)" aria-label="Potential">${opt('potential','All','Any potential')}${opt('potential','high','High potential (by fee)')}${opt('potential','likely','High likelihood')}</select>
+      ${(f.dept!=='All'||f.owner!=='All'||f.sector!=='All'||f.potential!=='All')?`<button class="btn btn-ghost btn-sm" onclick="setUiPref('meetingView', Object.assign(meetingView(), {dept:'All', owner:'All', sector:'All', potential:'All'})); document.getElementById('mt-list') ? renderMeetingPicker() : render();">Clear filters</button>`:''}
+    </div>`;
+}
+
 /* ---------- new meeting ---------- */
 function openNewMeetingModal(){
   const prev = meetingsSorted()[0] || null;
@@ -76,38 +128,57 @@ function openNewMeetingModal(){
   const ranked = topPotentialProposals();
   const pre = new Set(carried.concat(ranked.filter(r=>r.high||r.likely).slice(0, MEETING_AGENDA_SIZE).map(r=>r.o.id)));
   if(pre.size < 5) ranked.slice(0, 5).forEach(r=>pre.add(r.o.id));
-  const ids = [...new Set([...carried, ...ranked.map(r=>r.o.id)])].filter(id=>liveOpp(id));
-  const row = id => { const o = liveOpp(id), r = ranked.find(x=>x.o.id===id) || {};
-    return `<label style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer;">
-      <input type="checkbox" class="mt-pick" value="${esc(id)}" ${pre.has(id)?'checked':''}>
-      <span><b>${esc(o.name)}</b> <span style="color:var(--text-3);font-size:12px;">— ${esc(o.client||'')} · ${esc(o.owner||'unassigned')}</span>
-        ${carried.includes(id)?' <span class="pill" style="font-size:9.5px;">From last meeting</span>':''}${r.high?' <span class="pill" style="font-size:9.5px;color:var(--teal);">High potential</span>':''}</span>
-      <span style="font-family:var(--font-mono);font-size:12px;">${fmtOppValue(o)} · ${esc(stageLabel(o.stage))}</span>
-    </label>`; };
+  state.mtPick = new Set([...pre].filter(id=>liveOpp(id)));
+  state.mtCarried = new Set(carried);
   document.getElementById('modal-root').innerHTML = `
   <div class="modal-overlay" onclick="if(event.target===this) closeModal()">
-    <div class="modal" style="width:760px;max-width:96vw;">
+    <div class="modal" style="width:860px;max-width:96vw;">
       <div class="modal-head"><div class="modal-title">New BD updates meeting</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
-      <div class="modal-body" style="max-height:70vh;overflow:auto;">
+      <div class="modal-body" style="max-height:72vh;overflow:auto;">
         <datalist id="mt-people">${owners().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
         <div class="field-row">
           <div class="field"><label for="mt-date">Date</label><input type="date" id="mt-date" value="${new Date().toISOString().slice(0,10)}"></div>
           <div class="field" style="flex:3;"><label for="mt-attendees">Attendees</label><input type="text" id="mt-attendees" list="mt-people" placeholder="Names, separated by commas" value="${esc(prev && prev.attendees || '')}"></div>
         </div>
         <div style="font-weight:600;margin:6px 0 4px;">Proposals to discuss</div>
-        <div class="section-note" style="margin:0 0 8px 0;">Ticked: high-potential and high-likelihood open proposals${prev?', and everything still open from the last meeting (its open next steps carry over)':''}. Largest fees first.</div>
-        <div>${ids.map(row).join('') || '<div class="empty-sub">No open proposals in the pipeline.</div>'}</div>
+        <div class="section-note" style="margin:0 0 8px 0;">Already ticked: high-potential and high-likelihood open proposals${prev?', and everything still open from the last meeting (its open next steps carry over)':''}. Sorting and filters only change what is listed; ticks are kept.</div>
+        <div id="mt-controls"></div>
+        <div id="mt-list"></div>
       </div>
       <div class="modal-foot">
+        <span id="mt-count" style="margin-right:auto;font-size:12.5px;color:var(--text-3);"></span>
         <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
         <button class="btn btn-primary" onclick="createMeeting()">Start meeting</button>
       </div>
     </div>
   </div>`;
+  renderMeetingPicker();
+}
+function renderMeetingPicker(){
+  const f = meetingView();
+  const t = state.highPotentialThreshold || 1000000;
+  const open = o => OPEN_STAGES.includes(o.stage), thisYear = o => oppYear(o)===CURRENT_YEAR();
+  const base = state.opportunities.filter(o=> state.mtCarried.has(o.id) || state.mtPick.has(o.id) ||
+    (f.status==='year' ? thisYear(o) : f.status==='openAll' ? open(o) : open(o) && thisYear(o)));
+  const list = sortAndFilterOpps(base, f);
+  document.getElementById('mt-controls').innerHTML = meetingControlsHTML(f, {withStatus:true});
+  document.getElementById('mt-list').innerHTML = list.map(o=>`<label style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);cursor:pointer;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text-1);">
+      <input type="checkbox" class="mt-pick" value="${esc(o.id)}" ${state.mtPick.has(o.id)?'checked':''} onchange="this.checked ? state.mtPick.add(this.value) : state.mtPick.delete(this.value); updateMeetingPickCount();">
+      <span><b>${esc(o.name)}</b> <span style="color:var(--text-3);font-size:12px;">— ${esc(o.client||'')} · ${esc(o.owner||'unassigned')} · ${esc(o.serviceLine||'')}</span>
+        ${state.mtCarried.has(o.id)?' <span class="pill" style="font-size:9.5px;">From last meeting</span>':''}${(Number(o.value)||0)>=t?' <span class="pill" style="font-size:9.5px;color:var(--teal);">High potential</span>':''}</span>
+      <span style="font-family:var(--font-mono);font-size:12px;white-space:nowrap;">${fmtOppValue(o)} · ${esc(stageLabel(o.stage))} · ${esc(monthLabel(o.expectedCloseDate||o.createdDate))}</span>
+    </label>`).join('') || '<div class="empty-sub" style="padding:12px 0;">No proposals match these filters.</div>';
+  updateMeetingPickCount(list.length);
+}
+function updateMeetingPickCount(shown){
+  const el = document.getElementById('mt-count'); if(!el) return;
+  const n = state.mtPick ? state.mtPick.size : 0;
+  el.textContent = `${n} proposal${n===1?'':'s'} ticked` + (shown!=null ? ` · ${shown} listed` : '');
 }
 function createMeeting(){
   const date = document.getElementById('mt-date').value || new Date().toISOString().slice(0,10);
-  const picked = [...document.querySelectorAll('.mt-pick:checked')].map(el=>el.value);
+  const f = meetingView();
+  const picked = sortAndFilterOpps(state.opportunities.filter(o=>state.mtPick && state.mtPick.has(o.id)), Object.assign({}, f, {dept:'All', owner:'All', sector:'All', potential:'All'})).map(o=>o.id);
   const draft = {id:uid('meet'), date, createdAt:Date.now()};
   const prev = previousMeeting(draft);
   const items = picked.map(id=>{
@@ -172,10 +243,20 @@ function renderMeetingWorkspace(m){
       <div><span style="color:var(--text-3);">Previous meeting</span> <b style="color:var(--text-1);">${prev?fmtDate(prev.date):'none'}</b></div>
     </div>
   </div>`;
-  const items = (m.items||[]).map((it, n)=>{
+  // Order and filter what is shown with the same controls as the picker; "Agenda order" keeps the meeting's own order.
+  const f = meetingView();
+  const asOpp = it => Object.assign({}, it.snap, liveOpp(it.oppId)||{}, {id:it.oppId, name:it.name, client:it.client, owner:(liveOpp(it.oppId)||{}).owner||it.owner});
+  const agenda = f.agendaOrder===false ? sortAndFilterOpps((m.items||[]).map(asOpp), f).map(o=>(m.items||[]).find(it=>it.oppId===o.id)) : (m.items||[]).filter(it=>sortAndFilterOpps([asOpp(it)], f).length);
+  const agendaBar = `<div class="panel" style="padding:12px 16px;">
+      <div class="filter-bar" style="margin-bottom:8px;"><span style="font-size:12px;color:var(--text-3);">Order</span>
+        <select class="select" onchange="setMeetingView('agendaOrder', this.value==='agenda')" aria-label="Order"><option value="agenda" ${f.agendaOrder!==false?'selected':''}>Agenda order</option><option value="sorted" ${f.agendaOrder===false?'selected':''}>Sorted (below)</option></select>
+        <span style="font-size:12px;color:var(--text-3);margin-left:auto;">${agenda.length} of ${(m.items||[]).length} shown</span></div>
+      ${meetingControlsHTML(f, {withStatus:false})}
+    </div>`;
+  const items = agenda.map((it, n)=>{
     const o = liveOpp(it.oppId), before = itemFor(prev, it.oppId);
     const nowSnap = o ? oppSnap(o) : null;
-    return `<div class="panel">
+    return `<div class="panel meeting-item">
       <div class="panel-head" style="align-items:flex-start;">
         <div>
           <div class="panel-title">${n+1}. ${esc(it.name)}</div>
@@ -211,7 +292,7 @@ function renderMeetingWorkspace(m){
     </div>
     ${prev && (prev.notes||prev.decisions) ? `<div class="section-note" style="margin:6px 0 0 0;white-space:pre-wrap;"><b>Last meeting (${fmtDate(prev.date)}):</b> ${esc([prev.notes, prev.decisions && ('Decisions: '+prev.decisions)].filter(Boolean).join('\n'))}</div>` : ''}
   </div>`;
-  return head + info + (items || `<div class="panel"><div class="empty-sub">No proposals on this meeting's agenda.${edit?' Use Add proposal.':''}</div></div>`) + general;
+  return head + info + ((m.items||[]).length > 1 ? agendaBar : '') + (items || `<div class="panel"><div class="empty-sub">${(m.items||[]).length ? 'No proposals match these filters.' : `No proposals on this meeting's agenda.${edit?' Use Add proposal.':''}`}</div></div>`) + general;
 }
 
 /* ---------- editing (editors) ---------- */

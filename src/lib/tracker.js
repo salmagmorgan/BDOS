@@ -223,6 +223,7 @@ export function applyTrackerSync({ opportunities, proposals }, plan, { removeMis
     const o = {
       id: newId('opp'), ...Object.fromEntries(TRACKER_FIELDS.filter((f) => r[f] !== undefined).map((f) => [f, r[f]])),
       probability: r.stage === 'Won' ? 100 : r.stage === 'Lost' ? 0 : 50,
+      addedAt: Date.now(),
       notes: [r._industry ? `Industry: ${r._industry}.` : '', !r.value && r.valueUSD ? `Value on record in USD only: $${r.valueUSD.toLocaleString('en-US')} (no EGP value, not included in EGP totals).` : '', `Added from ${sourceName}.`].filter(Boolean).join(' '),
     };
     opps.push(o);

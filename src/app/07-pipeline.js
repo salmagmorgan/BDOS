@@ -214,6 +214,7 @@ function saveOpp(id, editing){
       logActivity('update', `<b>${esc(rec.name)}</b> was updated`);
     }
   } else {
+    rec.addedAt = Date.now();
     state.opportunities.unshift(rec);
     logActivity('create', `<b>${esc(rec.name)}</b> added to pipeline (${esc(rec.stage)})`);
   }

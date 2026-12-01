@@ -19,6 +19,11 @@ Added since the artifact:
 - BD Updates Meeting (right under Executive Center): each meeting starts with the top-potential open proposals on the agenda. For each one the team writes discussion notes and next steps (who, by when, done). Open steps carry over to the next meeting, last meeting's notes sit beside this meeting's, and any meeting can be compared with an earlier one. Meetings export as a report (PDF), to Excel, or go out via Outlook.
 - Performance & Analytics exports as a report (PDF) or to Excel (the numbers behind every chart).
 - A refresh button at the top fetches the team's latest changes straight away.
+- Works on phones: the menu slides out from the ☰ button, and pages, tables and windows fit the screen.
+- Light or dark view, from the sun/moon button at the top (remembered per person).
+- Executive Center: the summary banner collapses, and the Company Target is hidden for everyone until it is switched back on in Settings.
+- BD Updates Meeting: proposals can be sorted by latest added, fee, likelihood, month, client or owner, with a second sort, and filtered by department, owner, sector and potential at the same time.
+- Data Management, Update from the proposal tracker: brings a year in line with Proposal_Tracking.xlsx, with a preview of every change first.
 - BDOS installs as an app with its own icon: on iPhone, open it in Safari, tap Share, then Add to Home Screen; on a computer, use the install icon in Chrome or Edge's address bar (Safari on Mac: File, then Add to Dock). The icon is drawn by `scripts/icons/make-icons.mjs`.
 
 ## Deploying on Vercel with Neon
