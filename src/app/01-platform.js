@@ -176,52 +176,149 @@ function bdosSessionExpired(){
 }
 
 /* ---------- Sign-in (server mode) ---------- */
-function openLoginModal(message){
+// Everyone signs in with their own email and password. Owners (listed by the administrator) set
+// up their account the first time with the setup password; everyone else joins through an
+// invite link an owner sends them.
+async function bdosAuthPost(path, body){
+  const r = await fetch(path, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-BDOS':'1'}, body:JSON.stringify(body)});
+  const d = await r.json().catch(()=>({}));
+  return {status:r.status, data:d};
+}
+function bdosLastEmail(){ try{ return JSON.parse(localStorage.getItem('bdos-art:bdos:lastEmail')||'""'); }catch(e){ return ''; } }
+function bdosRememberEmail(e){ try{ localStorage.setItem('bdos-art:bdos:lastEmail', JSON.stringify(e)); }catch(err){} }
+function bdosAuthModal(title, inner, onsubmit){
   state.identityRequired = true;
-  const last = (function(){ try{ return JSON.parse(localStorage.getItem('bdos-art:bdos:lastUser')||'""'); }catch(e){ return ''; } })();
   document.getElementById('modal-root').innerHTML = `
   <div class="modal-overlay">
     <div class="modal" style="width:480px;">
-      <div class="modal-head"><div class="modal-title">Sign in to the TBC Business Development OS</div></div>
-      <form class="modal-body" onsubmit="event.preventDefault(); submitLogin();">
-        ${message?`<div style="font-size:13px;color:var(--amber);line-height:1.6;margin-bottom:14px;">${esc(message)}</div>`:''}
-        <div class="field"><label for="login-name">Your name</label><input type="text" id="login-name" autocomplete="name" value="${esc(last)}" placeholder="e.g. Zeina Zafer" required></div>
-        <div class="field"><label for="login-password">Team password</label><input type="password" id="login-password" autocomplete="current-password" required></div>
-        <div style="font-size:12px;color:var(--text-3);line-height:1.6;">Your administrator gives editors and viewers different passwords. Every change is recorded under your name.</div>
+      <div class="modal-head"><div class="modal-title">${title}</div></div>
+      <form class="modal-body" onsubmit="event.preventDefault(); ${onsubmit}">
+        ${inner}
         <div id="login-error" role="alert" style="color:var(--amber);font-size:13px;margin-top:10px;min-height:18px;"></div>
-        <div class="modal-foot" style="padding:0;margin-top:8px;"><button class="btn btn-primary" id="login-btn" type="submit">Sign in</button></div>
+        <div class="modal-foot" style="padding:0;margin-top:8px;"><button class="btn btn-primary" id="login-btn" type="submit">Continue</button></div>
       </form>
     </div>
   </div>`;
-  setTimeout(()=>{ const el = document.getElementById(last ? 'login-password' : 'login-name'); if(el) el.focus(); }, 60);
+}
+function bdosAuthError(msg){ const e = document.getElementById('login-error'), b = document.getElementById('login-btn'); if(e) e.textContent = msg; if(b) b.disabled = false; }
+function bdosAuthBusy(){ const e = document.getElementById('login-error'), b = document.getElementById('login-btn'); if(e) e.textContent = ''; if(b) b.disabled = true; }
+function bdosSignedIn(d){
+  bdosRememberEmail(d.email);
+  if(location.hash.startsWith('#invite=')) history.replaceState(null, '', location.pathname + location.search);
+  location.reload();
+}
+
+function openLoginModal(message){
+  const last = bdosLastEmail();
+  bdosAuthModal('Sign in to the TBC Business Development OS', `
+    ${message?`<div style="font-size:13px;color:var(--amber);line-height:1.6;margin-bottom:14px;">${esc(message)}</div>`:''}
+    <div class="field"><label for="login-email">Work email</label><input type="email" id="login-email" autocomplete="username" value="${esc(last)}" placeholder="name@theboardconsulting.com" required></div>
+    <div class="field"><label for="login-password">Password</label><input type="password" id="login-password" autocomplete="current-password" required></div>
+    <div style="font-size:12px;color:var(--text-3);line-height:1.6;">New here? Use the invite link an owner sent you. Forgot your password? Ask an owner to send you a new link.</div>`,
+    'submitLogin();');
+  const btn = document.getElementById('login-btn'); if(btn) btn.textContent = 'Sign in';
+  setTimeout(()=>{ const el = document.getElementById(last ? 'login-password' : 'login-email'); if(el) el.focus(); }, 60);
 }
 async function submitLogin(){
-  const name = (document.getElementById('login-name').value||'').trim();
+  const email = (document.getElementById('login-email').value||'').trim();
   const password = document.getElementById('login-password').value||'';
-  const err = document.getElementById('login-error'), btn = document.getElementById('login-btn');
-  if(!name){ err.textContent = 'Please enter your name.'; return; }
-  btn.disabled = true; err.textContent = '';
+  if(!email){ bdosAuthError('Please enter your email.'); return; }
+  bdosAuthBusy();
   try{
-    const r = await fetch('api/login', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-BDOS':'1'}, body:JSON.stringify({name, password})});
-    const d = await r.json().catch(()=>({}));
-    if(r.status!==200){ err.textContent = d.error || 'Sign-in failed.'; btn.disabled = false; return; }
-    try{ localStorage.setItem('bdos-art:bdos:lastUser', JSON.stringify(d.name)); }catch(e){}
-    location.reload();
-  }catch(e){ err.textContent = 'Could not reach the server. Check your connection.'; btn.disabled = false; }
+    const r = await bdosAuthPost('api/login', {email, password});
+    if(r.status===200) return bdosSignedIn(r.data);
+    if(r.status===409 && r.data.setup) return openOwnerSetupModal(email);
+    bdosAuthError(r.data.error || 'Sign-in failed.');
+  }catch(e){ bdosAuthError('Could not reach the server. Check your connection.'); }
 }
+
+function openOwnerSetupModal(email){
+  bdosAuthModal('Set up your owner account', `
+    <div style="font-size:13px;color:var(--text-2);line-height:1.6;margin-bottom:14px;">You are listed as an owner of this workspace. Enter the setup password your administrator gave you, then choose your own password. You will use your own password from now on.</div>
+    <div class="field"><label>Work email</label><input type="email" id="setup-email" value="${esc(email)}" readonly></div>
+    <div class="field"><label for="setup-name">Your name</label><input type="text" id="setup-name" autocomplete="name" placeholder="e.g. Mostafa Serag" required></div>
+    <div class="field"><label for="setup-key">Setup password</label><input type="password" id="setup-key" autocomplete="off" required></div>
+    <div class="field-row">
+      <div class="field"><label for="setup-pass">Your new password</label><input type="password" id="setup-pass" autocomplete="new-password" minlength="10" required></div>
+      <div class="field"><label for="setup-pass2">Repeat it</label><input type="password" id="setup-pass2" autocomplete="new-password" minlength="10" required></div>
+    </div>`,
+    'submitOwnerSetup();');
+  setTimeout(()=>{ const el = document.getElementById('setup-name'); if(el) el.focus(); }, 60);
+}
+async function submitOwnerSetup(){
+  const v = id=>document.getElementById(id).value;
+  if(v('setup-pass')!==v('setup-pass2')){ bdosAuthError('The two passwords are different.'); return; }
+  bdosAuthBusy();
+  try{
+    const r = await bdosAuthPost('api/setup-owner', {email:v('setup-email'), name:v('setup-name'), setupPassword:v('setup-key'), password:v('setup-pass')});
+    if(r.status===200) return bdosSignedIn(r.data);
+    bdosAuthError(r.data.error || 'Setup failed.');
+  }catch(e){ bdosAuthError('Could not reach the server. Check your connection.'); }
+}
+
+/** Opened from an invite link (…/#invite=TOKEN). */
+async function openInviteModal(token){
+  let info;
+  try{
+    const r = await fetch('api/invite?token='+encodeURIComponent(token), {credentials:'same-origin', cache:'no-store'});
+    info = await r.json().catch(()=>({}));
+    if(r.status!==200){ history.replaceState(null, '', location.pathname); return openLoginModal(info.error || 'That invite link does not work.'); }
+  }catch(e){ return openLoginModal('Could not reach the server. Check your connection.'); }
+  bdosAuthModal(`Welcome${info.name?', '+esc(info.name.split(' ')[0]):''}`, `
+    <div style="font-size:13px;color:var(--text-2);line-height:1.6;margin-bottom:14px;">You have been given <b style="color:var(--text-1);">${info.role==='viewer'?'view-only':info.role==='owner'?'owner':'editor'}</b> access to the TBC Business Development OS. Choose a password to finish.</div>
+    <div class="field"><label>Work email</label><input type="email" id="invite-email" autocomplete="username" value="${esc(info.email)}" readonly></div>
+    <div class="field-row">
+      <div class="field"><label for="invite-pass">Choose a password</label><input type="password" id="invite-pass" autocomplete="new-password" minlength="10" required></div>
+      <div class="field"><label for="invite-pass2">Repeat it</label><input type="password" id="invite-pass2" autocomplete="new-password" minlength="10" required></div>
+    </div>
+    <div style="font-size:12px;color:var(--text-3);">At least 10 characters.</div>`,
+    `submitInvite(${JSON.stringify(token).replace(/"/g,'&quot;')});`);
+  setTimeout(()=>{ const el = document.getElementById('invite-pass'); if(el) el.focus(); }, 60);
+}
+async function submitInvite(token){
+  const a = document.getElementById('invite-pass').value, b = document.getElementById('invite-pass2').value;
+  if(a!==b){ bdosAuthError('The two passwords are different.'); return; }
+  bdosAuthBusy();
+  try{
+    const r = await bdosAuthPost('api/accept-invite', {token, password:a});
+    if(r.status===200) return bdosSignedIn(r.data);
+    bdosAuthError(r.data.error || 'That did not work.');
+  }catch(e){ bdosAuthError('Could not reach the server. Check your connection.'); }
+}
+
+function bdosRoleLabel(r){ return r==='owner' ? 'Owner' : r==='viewer' ? 'Viewer' : 'Editor'; }
 function openAccountModal(){
   const s = BDOS_STORE.session || {};
   document.getElementById('modal-root').innerHTML = `
   <div class="modal-overlay" onclick="if(event.target===this) closeModal()">
-    <div class="modal" style="width:440px;">
-      <div class="modal-head"><div class="modal-title">Signed in</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
+    <div class="modal" style="width:480px;">
+      <div class="modal-head"><div class="modal-title">Your account</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
       <div class="modal-body" style="font-size:13px;color:var(--text-2);line-height:1.7;">
-        You are signed in as <b style="color:var(--text-1);">${esc(s.name||'')}</b> with <b style="color:var(--text-1);">${s.role==='viewer'?'view-only':'editor'}</b> access.
-        ${s.role==='viewer'?'<br>To make changes, sign out and sign in again with the editor password.':''}
+        <div><b style="color:var(--text-1);">${esc(s.name||'')}</b> · ${esc(s.email||'')}</div>
+        <div>Access: <b style="color:var(--text-1);">${bdosRoleLabel(s.role)}</b>${s.role==='viewer'?' (you can look but not change anything)':''}${s.role==='owner'?' (you manage who has access in Team Access)':''}</div>
+        ${s.role!=='owner'?'<div style="color:var(--text-3);">To change your access, ask an owner.</div>':''}
+        <form onsubmit="event.preventDefault(); submitPasswordChange();" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px;">
+          <div style="font-weight:600;color:var(--text-1);margin-bottom:8px;">Change password</div>
+          <input type="email" value="${esc(s.email||'')}" autocomplete="username" hidden>
+          <div class="field"><label for="pw-current">Current password</label><input type="password" id="pw-current" autocomplete="current-password" required></div>
+          <div class="field-row">
+            <div class="field"><label for="pw-next">New password</label><input type="password" id="pw-next" autocomplete="new-password" minlength="10" required></div>
+            <div class="field"><label for="pw-next2">Repeat it</label><input type="password" id="pw-next2" autocomplete="new-password" minlength="10" required></div>
+          </div>
+          <div id="pw-msg" role="alert" style="font-size:13px;min-height:18px;color:var(--amber);"></div>
+          <button class="btn btn-ghost btn-sm" type="submit">Change password</button>
+        </form>
       </div>
-      <div class="modal-foot"><button class="btn btn-ghost" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="signOut()">Sign out</button></div>
+      <div class="modal-foot">${s.role==='owner'?`<button class="btn btn-ghost" onclick="closeModal(); setView('access')">Team Access</button>`:''}<button class="btn btn-ghost" onclick="closeModal()">Close</button><button class="btn btn-primary" onclick="signOut()">Sign out</button></div>
     </div>
   </div>`;
+}
+async function submitPasswordChange(){
+  const v = id=>document.getElementById(id).value, msg = document.getElementById('pw-msg');
+  if(v('pw-next')!==v('pw-next2')){ msg.textContent = 'The two new passwords are different.'; return; }
+  const r = await bdosAuthPost('api/password', {current:v('pw-current'), next:v('pw-next')}).catch(()=>({status:0, data:{}}));
+  if(r.status===200){ closeModal(); showToast('Password changed. Other devices have been signed out.'); return; }
+  msg.textContent = r.data.error || 'Could not change the password.';
 }
 async function signOut(){
   try{ await fetch('api/logout', {method:'POST', credentials:'same-origin', headers:{'X-BDOS':'1'}}); }catch(e){}

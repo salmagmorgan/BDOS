@@ -8,8 +8,9 @@ fs.mkdirSync(dataDir, { recursive: true });
 
 Object.assign(process.env, {
   BDOS_DATA_DIR: dataDir,
-  BDOS_EDITOR_PASSWORD: 'e2e-editor-password',
-  BDOS_VIEWER_PASSWORD: 'e2e-viewer-password',
+  BDOS_SETUP_PASSWORD: 'e2e-setup-password',
+  BDOS_OWNER_EMAILS: 'owner@tbc.test',
+  BDOS_ALLOWED_EMAIL_DOMAINS: 'tbc.test',
   BDOS_SECURE_COOKIES: 'false',
   HOST: '127.0.0.1',
   PORT: '8123',

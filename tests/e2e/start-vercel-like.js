@@ -11,8 +11,9 @@ import { loadConfig } from '../../server/config.js';
 import { PostgresStore } from '../../server/store/index.js';
 
 const { cfg } = loadConfig({
-  BDOS_EDITOR_PASSWORD: 'e2e-editor-password',
-  BDOS_VIEWER_PASSWORD: 'e2e-viewer-password',
+  BDOS_SETUP_PASSWORD: 'e2e-setup-password',
+  BDOS_OWNER_EMAILS: 'owner@tbc.test',
+  BDOS_ALLOWED_EMAIL_DOMAINS: 'tbc.test',
   BDOS_SECURE_COOKIES: 'false',          // plain http in tests
   BDOS_DIST_DIR: path.resolve(import.meta.dirname, '../../dist'),
   DATABASE_URL: 'postgres://pglite',

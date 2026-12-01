@@ -234,7 +234,7 @@ const SILENT_EDIT_ACTIONS = ['saveReportEdits','saveAOPEdits','saveSnapshotEdits
 function installViewerGuards(){
   EDIT_ACTIONS.forEach(n=>{
     const orig = window[n]; if(typeof orig!=='function') return;
-    window[n] = function(){ if(!canEdit()){ closeModal(); showToast('Viewer mode — you can look around but not change anything. Click your name (top right) to switch to Editor.'); render(); return; } return orig.apply(this, arguments); };
+    window[n] = function(){ if(!canEdit()){ closeModal(); showToast(BDOS_STORE.mode==='server' ? 'View-only access: you can look around but not change anything. Ask an owner if you need editor access.' : 'Viewer mode — you can look around but not change anything. Click your name (top right) to switch to Editor.'); render(); return; } return orig.apply(this, arguments); };
   });
   SILENT_EDIT_ACTIONS.forEach(n=>{
     const orig = window[n]; if(typeof orig!=='function') return;

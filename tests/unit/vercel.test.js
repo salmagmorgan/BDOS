@@ -12,7 +12,7 @@ const vercel = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.me
 function handlerWithPglite() {
   const db = new PGlite();
   const store = new PostgresStore(async (t, p) => (await db.query(t, p)).rows);
-  const { cfg } = loadConfig({ BDOS_EDITOR_PASSWORD: 'editor-password', BDOS_VIEWER_PASSWORD: 'viewer-password', VERCEL: '1', DATABASE_URL: 'postgres://unused' });
+  const { cfg } = loadConfig({ BDOS_SETUP_PASSWORD: 'setup-password', BDOS_OWNER_EMAILS: 'owner@tbc.test', BDOS_ALLOWED_EMAIL_DOMAINS: 'tbc.test', VERCEL: '1', DATABASE_URL: 'postgres://unused' });
   return makeHandler(async () => ({ api: createApi(cfg, store) }));
 }
 
@@ -46,7 +46,7 @@ describe('Vercel function', () => {
 
     expect(await (await handle(viaRewrite('/api/session'))).json()).toEqual({ signedIn: false });
 
-    const login = await handle(viaRewrite('/api/login', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Ed', password: 'editor-password' }) }));
+    const login = await handle(viaRewrite('/api/setup-owner', { method: 'POST', headers: h, body: JSON.stringify({ email: 'owner@tbc.test', name: 'Ed', setupPassword: 'setup-password', password: 'owner-password-1' }) }));
     expect(login.status).toBe(200);
     const setCookie = login.headers.get('set-cookie');
     expect(setCookie).toMatch(/HttpOnly/);
@@ -62,15 +62,19 @@ describe('Vercel function', () => {
     const list = await handle(viaRewrite('/api/kv?prefix=bdos:t', { headers: { Cookie: cookie } }));
     expect((await list.json()).keys).toEqual(['bdos:team']);
 
-    const vlogin = await handle(viaRewrite('/api/login', { method: 'POST', headers: h, body: JSON.stringify({ name: 'Vi', password: 'viewer-password' }) }));
+    const inv = await handle(viaRewrite('/api/users', { method: 'POST', headers: { ...h, Cookie: cookie }, body: JSON.stringify({ email: 'vi@tbc.test', name: 'Vi', role: 'viewer' }) }));
+    const { token } = await inv.json();
+    const vlogin = await handle(viaRewrite('/api/accept-invite', { method: 'POST', headers: h, body: JSON.stringify({ token, password: 'viewer-password-1' }) }));
     const vcookie = vlogin.headers.get('set-cookie').split(';')[0];
+    const users = await handle(viaRewrite('/api/users', { headers: { Cookie: vcookie } }));
+    expect(users.status).toBe(403);
     const denied = await handle(viaRewrite('/api/kv/bdos:team', { method: 'PUT', headers: { ...h, Cookie: vcookie }, body: JSON.stringify({ value: '[]', baseRev: 1 }) }));
     expect(denied.status).toBe(403);
   });
 
   it('blocks password guessing per client address', async () => {
     const handle = handlerWithPglite();
-    const attempt = (ip) => handle(viaRewrite('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BDOS': '1', 'X-Real-IP': ip }, body: JSON.stringify({ name: 'x', password: 'wrong' }) }));
+    const attempt = (ip) => handle(viaRewrite('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BDOS': '1', 'X-Real-IP': ip }, body: JSON.stringify({ email: 'x@tbc.test', password: 'wrong' }) }));
     for (let i = 0; i < 5; i++) expect((await attempt('198.51.100.1')).status).toBe(401);
     expect((await attempt('198.51.100.1')).status).toBe(429);
     expect((await attempt('198.51.100.2')).status).toBe(401);
@@ -78,12 +82,12 @@ describe('Vercel function', () => {
 
   it('explains missing configuration instead of crashing', async () => {
     const saved = { ...process.env };
-    delete process.env.BDOS_EDITOR_PASSWORD; delete process.env.DATABASE_URL; delete process.env.POSTGRES_URL;
+    delete process.env.BDOS_EDITOR_PASSWORD; delete process.env.BDOS_SETUP_PASSWORD; delete process.env.DATABASE_URL; delete process.env.POSTGRES_URL;
     process.env.VERCEL = '1';
     try {
       const r = await GET(new Request('https://x/api?__path=health'));
       expect(r.status).toBe(500);
-      expect((await r.json()).error).toMatch(/BDOS_EDITOR_PASSWORD.*DATABASE_URL/);
+      expect((await r.json()).error).toMatch(/BDOS_SETUP_PASSWORD.*DATABASE_URL/);
     } finally {
       process.env = saved;
     }

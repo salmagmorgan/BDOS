@@ -1,7 +1,7 @@
-import { expect } from '@playwright/test';
+import { test, expect, request as pwRequest } from '@playwright/test';
 
-export const EDITOR_PASSWORD = 'e2e-editor-password';
-export const VIEWER_PASSWORD = 'e2e-viewer-password';
+export const SETUP_PASSWORD = 'e2e-setup-password';
+export const OWNER = { email: 'owner@tbc.test', name: 'Olivia Owner', password: 'owner-password-1' };
 
 export const VIEWS = ['dashboard', 'pipeline', 'prep', 'library', 'analytics', 'team', 'forecast', 'historical',
   'contacts', 'initiatives', 'reports', 'settings', 'datamgmt', 'audit'];
@@ -14,13 +14,46 @@ export function trackErrors(page) {
   return errors;
 }
 
-export async function signIn(page, { name = 'Editor One', password = EDITOR_PASSWORD } = {}) {
+const H = { 'Content-Type': 'application/json', 'X-BDOS': '1' };
+
+/** An API session for the owner, setting the owner up first if needed. */
+async function ownerApi(baseURL) {
+  const api = await pwRequest.newContext({ baseURL });
+  let r = await api.post('/api/login', { headers: H, data: { email: OWNER.email, password: OWNER.password } });
+  if (r.status() === 409) r = await api.post('/api/setup-owner', { headers: H, data: { ...OWNER, setupPassword: SETUP_PASSWORD } });
+  expect(r.status(), await r.text()).toBe(200);
+  return api;
+}
+
+/** Makes sure an account exists (through the owner's invite + accept flow) and returns its sign-in. */
+export async function account(baseURL, { name, role = 'editor' }) {
+  const email = `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@tbc.test`;
+  const password = `${role}-pass-${name.length}x`;
+  const api = await ownerApi(baseURL);
+  const added = await api.post('/api/users', { headers: H, data: { email, name, role } });
+  if (added.status() === 200) {
+    const { token } = await added.json();
+    const ok = await api.post('/api/accept-invite', { headers: H, data: { token, password } });
+    expect(ok.status()).toBe(200);
+  } else {
+    expect(added.status()).toBe(409);   // already exists from an earlier test
+  }
+  await api.dispose();
+  return { email, password, name };
+}
+
+export async function signInAs(page, { email, password }) {
   await page.goto('/');
-  await expect(page.locator('#login-name')).toBeVisible();
-  await page.fill('#login-name', name);
+  await expect(page.locator('#login-email')).toBeVisible();
+  await page.fill('#login-email', email);
   await page.fill('#login-password', password);
   await page.click('#login-btn');
   await expect(page.locator('#view-root .kpi-card').first()).toBeVisible({ timeout: 20_000 });
+}
+
+/** Signs in as a person with the given name and role, creating the account if needed. */
+export async function signIn(page, { name = 'Editor One', role = 'editor' } = {}) {
+  await signInAs(page, await account(test.info().project.use.baseURL, { name, role }));
 }
 
 /** Waits until all of this page's writes to the server have finished. */

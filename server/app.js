@@ -26,7 +26,7 @@ function readText(req) {
 
 export async function createApp(cfg, { now, store } = {}) {
   store = store || await createStore(cfg, { now });
-  const api = createApi(cfg, store);
+  const api = createApi(cfg, store, { now });
   const clientIp = (req) => (cfg.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
 
   function serveStatic(req, res, url) {

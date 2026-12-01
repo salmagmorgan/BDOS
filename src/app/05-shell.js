@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   {id:'settings', label:'Settings', icon:'settings', section:'Administration'},
   {id:'datamgmt', label:'Data Management', icon:'datamgmt', section:'Administration'},
   {id:'audit', label:'Audit Trail', icon:'audit', section:'Administration'},
+  {id:'access', label:'Team Access', icon:'team', section:'Administration', ownerOnly:true},
 ];
 const PAGE_META = {
   dashboard:{title:'Business Development Executive Center', sub:'Real-time view of business development performance'},
@@ -29,6 +30,7 @@ const PAGE_META = {
   settings:{title:'Settings', sub:'Workspace-wide configuration'},
   datamgmt:{title:'Data Management', sub:'Record counts and full workspace export'},
   audit:{title:'Audit Trail', sub:'Full history of changes across the workspace'},
+  access:{title:'Team Access', sub:'Who can sign in, and whether they can change things'},
   reports:{title:'Reports Center', sub:'Build, edit, and export Quarterly Business Reviews'},
   reportEditor:{title:'Report Editor', sub:'Edit the data and structure before exporting'},
   snapshotPreview:{title:'Snapshot Preview', sub:'Review before you export'},
@@ -38,7 +40,7 @@ const PAGE_META = {
 function renderNav(){
   const nav = document.getElementById('nav');
   let prevSection = 'main';
-  nav.innerHTML = NAV_ITEMS.map(item=>{
+  nav.innerHTML = NAV_ITEMS.filter(item=>!item.ownerOnly || isOwner()).map(item=>{
     let count = '';
     if(item.id==='prep') count = prepQueue().length + (state.prepItems||[]).length;
     if(item.id==='team') count = state.team.filter(t=>t.tier==='core').length;
@@ -76,7 +78,9 @@ function renderTopbar(){
       ${canEdit()&&state.view==='team'?`<button class="btn btn-primary" onclick="openTeamModal()">${ICONS.plus} Add Team Member</button>`:''}
       ${canEdit()&&state.view==='contacts'?`<button class="btn btn-primary" onclick="openContactModal()">${ICONS.plus} Add Contact</button>`:''}
       ${canEdit()&&state.view==='initiatives'?`<button class="btn btn-primary" onclick="openInitiativeModal()">${ICONS.plus} New Initiative</button>`:''}
-      ${state.currentUser?`<div class="user-chip" onclick="openWelcomeModal(true)" ${tipAttr('Signed in as '+state.currentUser+' — '+(canEdit()?'Editor':'Viewer'), [], canEdit()?'Every change you make is recorded under this name in the Audit Trail. Click to switch user or role.':'View-only: you can browse, search, filter and export, but not change anything. Click to switch user or role.')}><span class="avatar" style="width:24px;height:24px;font-size:10px;">${initials(state.currentUser)}</span><span>${esc(state.currentUser)}</span><span class="role-tag">${canEdit()?'✏️ Editor':'👁 Viewer'}</span></div>`:''}
+      ${state.currentUser?(()=>{ const role = BDOS_STORE.session ? bdosRoleLabel(BDOS_STORE.session.role) : (canEdit()?'Editor':'Viewer');
+        const note = BDOS_STORE.session ? 'Every change you make is recorded under your name in the Audit Trail. Click for your account, password and sign-out.' : (canEdit()?'Every change you make is recorded under this name in the Audit Trail. Click to switch user or role.':'View-only: you can browse, search, filter and export, but not change anything. Click to switch user or role.');
+        return `<div class="user-chip" onclick="openWelcomeModal(true)" ${tipAttr('Signed in as '+state.currentUser+' — '+role, [], note)}><span class="avatar" style="width:24px;height:24px;font-size:10px;">${initials(state.currentUser)}</span><span>${esc(state.currentUser)}</span><span class="role-tag">${role==='Viewer'?'👁 ':role==='Owner'?'★ ':'✏️ '}${role}</span></div>`; })():''}
     </div>
   `;
 }
@@ -206,6 +210,7 @@ function render(){
   else if(state.view==='settings') root.innerHTML = renderSettings();
   else if(state.view==='datamgmt') root.innerHTML = renderDataManagement();
   else if(state.view==='audit') root.innerHTML = renderAuditTrail();
+  else if(state.view==='access') root.innerHTML = renderAccess();
   else if(state.view==='reports') root.innerHTML = renderReports();
   else if(state.view==='reportEditor') root.innerHTML = renderReportEditor();
   else if(state.view==='snapshotPreview') root.innerHTML = renderSnapshotPreview();

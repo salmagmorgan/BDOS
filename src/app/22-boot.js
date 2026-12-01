@@ -3,6 +3,12 @@ async function boot(){
   const root = document.getElementById('view-root');
   root.innerHTML = `<div class="empty" style="padding-top:120px;"><div class="empty-sub">Loading workspace…</div></div>`;
   await BDOS_STORE.init();
+  if(BDOS_STORE.mode==='server' && location.hash.startsWith('#invite=')){
+    root.innerHTML = '';
+    renderNav();
+    openInviteModal(decodeURIComponent(location.hash.slice('#invite='.length)));
+    return;
+  }
   if(BDOS_STORE.mode==='server' && !BDOS_STORE.session){
     root.innerHTML = '';
     renderNav();
