@@ -681,3 +681,32 @@ html[data-theme="light"] svg text[fill="#E4E1FA"]{fill:#3A3D93;}
 html[data-theme="light"] [style*="color:#F3F5FC"]{color:#1A1A2E !important;}
 html[data-theme="light"] [style*="color:#AEB6D4"]{color:#454A66 !important;}
 .theme-btn svg{width:17px;height:17px;}
+
+/* ---- Drill-down: numbers that open the proposals behind them ---- */
+.drill{cursor:pointer;border-radius:8px;transition:background .15s, box-shadow .15s;}
+.drill:hover{background:rgba(108,104,214,0.10);box-shadow:0 0 0 1px rgba(108,104,214,0.35);}
+.drill:focus-visible{outline:2px solid var(--violet, #6C68D6);outline-offset:2px;}
+.hero-stat.drill:hover{background:rgba(255,255,255,0.08);}
+[data-drill]{cursor:pointer;}
+[data-drill]:hover{filter:brightness(1.15);}
+svg [data-drill]:hover{opacity:.85;}
+.drill-link{color:inherit;text-decoration:underline;text-decoration-color:rgba(128,128,200,.45);text-underline-offset:3px;cursor:pointer;}
+.drill-link:hover{color:var(--violet, #8B87E0);text-decoration-color:currentColor;}
+.drill-modal{width:960px;}
+.drill-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+.drill-kpis>div{background:var(--panel-2, rgba(255,255,255,.03));border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0;}
+.drill-kpis span{display:block;font-size:10.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;}
+.drill-kpis b{display:block;font-family:var(--font-display);font-size:20px;color:var(--text-1);margin-top:2px;}
+.drill-kpis em{display:block;font-style:normal;font-size:11px;color:var(--text-2);font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.drill-table td{font-size:12.5px;}
+.drawer-back{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);cursor:pointer;margin-bottom:6px;background:none;border:0;padding:0;font-family:inherit;}
+.drawer-back:hover{color:var(--text-1);}
+.drawer-meetings .activity-item{cursor:pointer;}
+@media (max-width:900px){
+  .drill-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+  .drill-kpis>div{padding:7px 9px;}
+  .drill-kpis b{font-size:16px;}
+  .drill-table th:nth-child(3), .drill-table td:nth-child(3), .drill-table th:nth-child(4), .drill-table td:nth-child(4),
+  .drill-table th:nth-child(5), .drill-table td:nth-child(5), .drill-table th:nth-child(7), .drill-table td:nth-child(7){display:none;}
+}
+.table-wrap{overflow-x:auto;max-width:100%;}

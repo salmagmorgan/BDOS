@@ -76,6 +76,7 @@ function renderTopbar(){
     </div>
     <div class="topbar-actions">
       <button class="btn btn-ghost btn-sm refresh-btn theme-btn" onclick="toggleTheme()" title="${currentTheme()==='light'?'Switch to the dark view':'Switch to the light view'}" aria-label="Switch theme">${currentTheme()==='light'?ICONS.moon:ICONS.sun}</button>
+      <button class="btn btn-ghost btn-sm refresh-btn link-btn" onclick="copyPageLink()" title="Copy a link to this page" aria-label="Copy a link to this page">${ICONS.link}</button>
       <button class="btn btn-ghost btn-sm refresh-btn" id="refresh-btn" onclick="refreshData()" title="Refresh: get the team's latest changes" aria-label="Refresh">${ICONS.refresh}</button>
       ${yearChipHTML()}
       ${canEdit()&&state.view==='pipeline'?`<button class="btn btn-primary" onclick="openOppModal()">${ICONS.plus} New Proposal</button>`:''}
@@ -223,6 +224,7 @@ function render(){
   else if(state.view==='snapshotPreview') root.innerHTML = renderSnapshotPreview();
   else if(state.view==='customPreview') root.innerHTML = renderCustomPreview();
   applyViewerLock();
+  syncRoute();
   // post-render chart mounting
   requestAnimationFrame(()=>{
     if(state.view==='analytics') mountAnalyticsCharts();

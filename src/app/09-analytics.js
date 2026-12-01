@@ -134,7 +134,7 @@ function heatMapHTML(grid, metric){
   const head = `<div></div>${MONTH_LABELS.map(m=>`<div style="text-align:center;font-size:10.5px;color:var(--text-3);">${m}</div>`).join('')}<div style="text-align:center;font-size:10.5px;color:var(--text-3);">${isRate?'Year':'Total'}</div>`;
   const rows = grid.map(r=>{
     const cells = r.cells.map((c,ci)=>{
-      const tip = `data-tip="${esc(heatCellTip(metric, MONTH_LABELS[ci]+' '+r.year, c))}"`;
+      const tip = `data-tip="${esc(heatCellTip(metric, MONTH_LABELS[ci]+' '+r.year, c))}"` + (c.sent ? ' '+drillClick({title:`${metric==='value'?'Won':'Proposals'} in ${MONTH_LABELS[ci]} ${r.year}`, year:r.year, month:ci+1, stage:metric==='value'?'Won':undefined}) : '');
       if(!c.observed) return `<div ${tip} style="border:1px dashed var(--line);border-radius:6px;min-height:50px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:11px;">·</div>`;
       if(c.v==null || (!isRate && c.v===0)){
         const why = c.sent ? `${c.sent} sent` : 'none';
@@ -143,7 +143,7 @@ function heatMapHTML(grid, metric){
       const col = heatColor(stops, tOf(c.v));
       return `<div ${tip} style="background:${col.css};border-radius:6px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:${col.text};"><div style="font-size:12px;font-weight:700;">${fmt(c.v)}</div><div style="font-size:8.5px;opacity:0.8;">${c.sub}</div></div>`;
     }).join('');
-    return `<div style="display:flex;align-items:center;font-size:12px;font-weight:700;color:var(--text-1);">${r.year}</div>${cells}<div data-tip="${esc(heatTotalTip(metric, r))}" style="display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--text-1);">${r.total==null?'—':fmt(r.total)}</div>`;
+    return `<div style="display:flex;align-items:center;font-size:12px;font-weight:700;color:var(--text-1);" ${drillClick({title:'Proposals in '+r.year, year:r.year})}>${r.year}</div>${cells}<div data-tip="${esc(heatTotalTip(metric, r))}" ${drillClick({title:(metric==='value'?'Won in ':'Proposals in ')+r.year, year:r.year, stage:metric==='value'?'Won':undefined})} style="display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--text-1);">${r.total==null?'—':fmt(r.total)}</div>`;
   }).join('');
   const grad = `linear-gradient(90deg,${stops.map(s=>`${s[1]} ${Math.round(s[0]*100)}%`).join(',')})`;
   const lo = isRate ? '0%' : 'Low', hi = isRate ? '100%' : `High (${fmt(max)})`;
@@ -173,7 +173,8 @@ function svgBarChart(o){
       if(v!=null && !isNaN(v)){
         const h=Math.max(v>0?2:0,(v/max)*ph), y=m.t+ph-h, col=(o.barColors&&ns===1)?o.barColors[i]:s.color;
         const tip=o.tipFn?o.tipFn(si,i):tipHTML(`${lab}${s.name?' — '+s.name:''}`, [['Value', vFmt(v)]]);
-        bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${col}" data-tip="${esc(tip)}"/>${o.hideLabels?'':`<text x="${x+bw/2}" y="${y-6}" text-anchor="middle" fill="#E4E1FA" font-size="10.5" font-weight="600" data-tip="${esc(tip)}">${vFmt(v)}</text>`}`;
+        const dc = o.drillFn ? drillClick(o.drillFn(si,i)) : '';
+        bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${col}" data-tip="${esc(tip)}" ${dc}/>${o.hideLabels?'':`<text x="${x+bw/2}" y="${y-6}" text-anchor="middle" fill="#E4E1FA" font-size="10.5" font-weight="600" data-tip="${esc(tip)}" ${dc}>${vFmt(v)}</text>`}`;
       }
       x+=bw+4;
     });
@@ -198,7 +199,7 @@ function svgPie(slices, o){
       if(ri){ const [x3,y3]=pt(ri,a2), [x4,y4]=pt(ri,ang); d=`M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${x3} ${y3} A ${ri} ${ri} 0 ${large} 0 ${x4} ${y4} Z`; }
       else d=`M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z`;
     }
-    out+=`<path d="${d}" fill="${s.color}" fill-rule="evenodd" stroke="#171E36" stroke-width="2" data-tip="${esc(tip)}"/>`;
+    out+=`<path d="${d}" fill="${s.color}" fill-rule="evenodd" stroke="#171E36" stroke-width="2" data-tip="${esc(tip)}" ${drillClick(s.drill)}/>`;
     if(frac>=0.06 && frac<0.9999){ const mid=ang+frac*Math.PI, [lx,ly]=pt(ri?(r+ri)/2:r*0.62, mid); out+=`<text x="${lx}" y="${ly+4}" text-anchor="middle" pointer-events="none" fill="${hexLum(s.color)>0.58?'#171E36':'#FFFFFF'}" font-size="${(o.sliceText?o.sliceText(s,frac):'').length>4?10.5:12}" font-weight="700">${o.sliceText?o.sliceText(s,frac):Math.round(frac*100)+'%'}</text>`; }
     ang=a2;
   });
@@ -207,7 +208,7 @@ function svgPie(slices, o){
 }
 function pieLegend(slices, fmt, noPct){
   const sl=slices.filter(s=>s.value>0), total=sl.reduce((a,s)=>a+s.value,0);
-  return `<div style="display:flex;flex-direction:column;gap:7px;font-size:12px;min-width:150px;flex:1;">${sl.map(s=>`<div data-tip="${esc(s.tipHtml||tipHTML(s.label, [['Value', s.tip||s.value],['Share', Math.round(s.value/total*100)+'%']]))}" style="display:flex;align-items:center;gap:8px;"><span style="width:10px;height:10px;border-radius:3px;background:${s.color};flex-shrink:0;"></span><span style="color:var(--text-1);">${esc(s.label)}</span><span style="color:var(--text-3);margin-left:auto;font-family:var(--font-mono);white-space:nowrap;">${fmt?fmt(s.value):s.value}${noPct?'':' · '+Math.round(s.value/total*100)+'%'}</span></div>`).join('')}</div>`;
+  return `<div style="display:flex;flex-direction:column;gap:7px;font-size:12px;min-width:150px;flex:1;">${sl.map(s=>`<div data-tip="${esc(s.tipHtml||tipHTML(s.label, [['Value', s.tip||s.value],['Share', Math.round(s.value/total*100)+'%']]))}" ${drillClick(s.drill)} style="display:flex;align-items:center;gap:8px;"><span style="width:10px;height:10px;border-radius:3px;background:${s.color};flex-shrink:0;"></span><span style="color:var(--text-1);">${esc(s.label)}</span><span style="color:var(--text-3);margin-left:auto;font-family:var(--font-mono);white-space:nowrap;">${fmt?fmt(s.value):s.value}${noPct?'':' · '+Math.round(s.value/total*100)+'%'}</span></div>`).join('')}</div>`;
 }
 function pieBlock(slices, o){ return `<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;">${svgPie(slices,o)}${pieLegend(slices,o&&o.legendFmt,o&&o.noPct)}</div>`; }
 function svgCombo(o){
@@ -220,7 +221,7 @@ function svgCombo(o){
   o.labels.forEach((lab,i)=>{
     const cx=m.l+gw*i+gw/2, v=o.bars[i], h=(v/maxB)*ph, c=o.counts[i];
     bars+=`<rect x="${cx-bw/2}" y="${m.t+ph-h}" width="${bw}" height="${Math.max(h,0)}" rx="4" fill="rgba(108,104,214,0.78)"/><text x="${cx}" y="${H-10}" text-anchor="middle" fill="#8189AC" font-size="11">${esc(lab)}</text>`;
-    hits+=`<rect x="${m.l+gw*i}" y="${m.t}" width="${gw}" height="${ph}" fill="transparent" data-tip="${esc(tipHTML(lab+' — seasonality', [['Avg. won value', fmtMoney(v)],['Years averaged', o.years[i]],['Proposals sent (all years)', c.sent],['Commissioned (won)', c.won],['Volume hit rate', o.line[i]==null?'not enough proposals':o.line[i]+'%'],['Value hit rate', o.line2[i]==null?'not enough proposals':o.line2[i]+'%']], 'Avg. won value = total won in this period ÷ the years that reached it. Volume hit rate = commissioned ÷ all sent, by number; value hit rate = £ commissioned ÷ £ sent. Both pool every year, and need '+HIT_MIN_SENT+'+ proposals.'))}"/>`;
+    hits+=`<rect x="${m.l+gw*i}" y="${m.t}" width="${gw}" height="${ph}" fill="transparent" ${o.drillFn?drillClick(o.drillFn(i)):''} data-tip="${esc(tipHTML(lab+' — seasonality', [['Avg. won value', fmtMoney(v)],['Years averaged', o.years[i]],['Proposals sent (all years)', c.sent],['Commissioned (won)', c.won],['Volume hit rate', o.line[i]==null?'not enough proposals':o.line[i]+'%'],['Value hit rate', o.line2[i]==null?'not enough proposals':o.line2[i]+'%']], 'Avg. won value = total won in this period ÷ the years that reached it. Volume hit rate = commissioned ÷ all sent, by number; value hit rate = £ commissioned ÷ £ sent. Both pool every year, and need '+HIT_MIN_SENT+'+ proposals.'))}"/>`;
   });
   const p1=pathOf(o.line), p2=pathOf(o.line2);
   const lines = (p2?`<path d="${p2}" fill="none" stroke="#F47381" stroke-width="2.2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round"/>`:'') + (p1?`<path d="${p1}" fill="none" stroke="#4FC98A" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`:'');
@@ -288,7 +289,7 @@ function deptSeasonHeatHTML(metric){
                     : metric==='count' ? [['Avg. proposals / year', fmt(v)],['Years averaged', y],['Commissioned (won)', c.won]]
                     : metric==='rate' ? [['Proposals sent', c.sentAll],['Commissioned (won)', c.won]]
                     : [['£ sent', fmtMoney(c.sentVal)],['£ won', fmtMoney(c.wonVal)],['Proposals sent', c.sentAll]];
-      const tip = `data-tip="${esc(tipHTML(`${d} — ${m}${v==null?': not enough proposals':''}`, rowsTip, note))}"`;
+      const tip = `data-tip="${esc(tipHTML(`${d} — ${m}${v==null?': not enough proposals':''}`, rowsTip, note))}"` + (c.sentAll ? ' '+drillClick({title:`${d} ${metric==='value'?'won':'proposals'} in ${m}, all years`, serviceLine:d, month:i+1, stage:metric==='value'?'Won':undefined}) : '');
       if(v==null || (!isRate && v===0)) return `<div ${tip} style="background:rgba(255,255,255,0.04);border-radius:6px;min-height:50px;display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:12px;">—</div>`;
       const col = heatColor(stops, tOf(v));
       return `<div ${tip} style="background:${col.css};border-radius:6px;min-height:50px;display:flex;align-items:center;justify-content:center;color:${col.text};font-size:12px;font-weight:700;">${fmt(v)}</div>`;
@@ -299,7 +300,7 @@ function deptSeasonHeatHTML(metric){
     const totTip = metric==='rate' ? tipHTML(`${d} — overall volume hit rate ${tot==null?'—':tot+'%'}`, [['Proposals sent', all.sentAll],['Commissioned (won)', all.won]], 'Commissioned ÷ all sent, every month and year.')
                  : metric==='vrate' ? tipHTML(`${d} — overall value hit rate ${tot==null?'—':tot+'%'}`, [['£ sent', fmtMoney(all.sentVal)],['£ won', fmtMoney(all.wonVal)]], '£ commissioned ÷ £ sent, every month and year.')
                  : tipHTML(`${d} — ${metric==='value'?'average won value':'average proposals'} per year`, [['Per year', metric==='value'?fmtMoney(sum):fmt(sum)]], 'Adds up the twelve monthly averages in this row.');
-    return `<div style="display:flex;align-items:center;font-size:12px;font-weight:700;color:var(--text-1);">${d}</div>${cells}<div data-tip="${esc(totTip)}" style="display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--text-1);">${tot==null?'—':(metric==='value'?fmtMoney(tot):isRate?tot+'%':fmt(tot))}</div>`;
+    return `<div style="display:flex;align-items:center;font-size:12px;font-weight:700;color:var(--text-1);" ${drillClick({title:d+' proposals, all years', serviceLine:d})}>${d}</div>${cells}<div data-tip="${esc(totTip)}" style="display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--text-1);">${tot==null?'—':(metric==='value'?fmtMoney(tot):isRate?tot+'%':fmt(tot))}</div>`;
   }).join('');
   const grad = `linear-gradient(90deg,${stops.map(s=>`${s[1]} ${Math.round(s[0]*100)}%`).join(',')})`;
   return `<div style="display:grid;grid-template-columns:${cols};gap:4px;align-items:stretch;">${head}${rows}</div>
@@ -318,10 +319,11 @@ function deptSeasonPanelHTML(sub){
       {name:'Consulting', color:'#6C68D6', values:dm.labels.map((_,i)=>avg(dm,'Consulting',i))},
       {name:'Pulse', color:'#B1A7DA', values:dm.labels.map((_,i)=>avg(dm,'Pulse',i))}],
     yFmt:fmtMoney, valFmt:fmtMoney, w:760, h:290, mL:60, hideLabels: mode!=='quarter',
+    drillFn:(si,i)=>Object.assign({title:`${si===0?'Consulting':'Pulse'} won in ${dm.labels[i]}, all years`, serviceLine:si===0?'Consulting':'Pulse', stage:'Won'}, mode==='quarter'?{quarter:i+1}:{month:i+1}),
     tipFn:(si,i)=> barTip(si===0?'Consulting':'Pulse')(si,i)});
   const QC = ['#6C68D6','#4FC98A','#F47381','#8B87E0'];
   const qPie = d => { const tot = totalOf(dq,d);
-    return pieBlock(dq.labels.map((q,i)=>({label:q, value:avg(dq,d,i), color:QC[i], tipHtml:tipHTML(`${d} — ${q}: ${fmtMoney(avg(dq,d,i))}`, [['Share of its yearly total', (tot?Math.round(avg(dq,d,i)/tot*100):0)+'%'],['Years averaged', dq.years[i]]], 'Average £ won per year in this quarter, as a share of the department\'s yearly average.')})), {size:150, donut:0.5, legendFmt:fmtMoney}); };
+    return pieBlock(dq.labels.map((q,i)=>({label:q, drill:{title:`${d} won in ${q}, all years`, serviceLine:d, quarter:i+1, stage:'Won'}, value:avg(dq,d,i), color:QC[i], tipHtml:tipHTML(`${d} — ${q}: ${fmtMoney(avg(dq,d,i))}`, [['Share of its yearly total', (tot?Math.round(avg(dq,d,i)/tot*100):0)+'%'],['Years averaged', dq.years[i]]], 'Average £ won per year in this quarter, as a share of the department\'s yearly average.')})), {size:150, donut:0.5, legendFmt:fmtMoney}); };
   const peak = d => { let bi=0; dm.labels.forEach((_,i)=>{ if(avg(dm,d,i)>avg(dm,d,bi)) bi=i; }); return `<b style="color:var(--text-1);">${d}</b> peaks in <b style="color:var(--text-1);">${dm.labels[bi]}</b> (${fmtMoney(avg(dm,d,bi))} on average)`; };
   const chipsMetric = [['value','Won value'],['count','Proposals sent'],['rate','Volume hit rate'],['vrate','Value hit rate']].map(([k,l])=>`<div class="chip ${metric===k?'active':''}" onclick="setAnalyticsDeptMetric('${k}')">${l}</div>`).join('');
   const title = metric==='value' ? 'Average won value per month — by department' : metric==='count' ? 'Average proposals sent per month — by department' : metric==='rate' ? 'Volume hit rate by month — by department' : 'Value hit rate by month — by department';
@@ -439,7 +441,7 @@ function renderAnalyticsBody(){
   // ---- 1. hit rate = commissioned ÷ all proposals sent  (volume = by number, value = by £)
   const hr = hitRateByYear();
   const hitBars = svgBarChart({labels:hr.map(y=>String(y.year)), series:[{name:'Volume hit rate', color:'#6C68D6', values:hr.map(y=>y.vol)},{name:'Value hit rate', color:'#B1A7DA', values:hr.map(y=>y.val)}],
-    yMax:100, yFmt:pct, valFmt:pct, w:540, h:250, mL:44,
+    yMax:100, yFmt:pct, valFmt:pct, w:540, h:250, mL:44, drillFn:(si,i)=>({title:'Proposals sent in '+hr[i].year, year:hr[i].year}),
     tipFn:(si,i)=>{ const y=hr[i], p=hr[i-1]; const isVol=si===0, v=isVol?y.vol:y.val, pv=p?(isVol?p.vol:p.val):null;
       return tipHTML(`${y.year} ${isVol?'volume':'value'} hit rate — ${v==null?'—':v+'%'}`,
         (isVol ? [['Proposals sent', y.sent],['Commissioned (won)', y.won],['Lost', y.lost],['Still pending', y.pending]] : [['£ sent', fmtMoney(y.sentVal)],['£ commissioned', fmtMoney(y.wonVal)],['Proposals priced in $ only (not included)', y.usdOnly]])
@@ -449,26 +451,27 @@ function renderAnalyticsBody(){
   const fh = hitStats(fo);
   const outTip = (lbl,v,note) => tipHTML(`${lbl} — ${v} proposal${v===1?'':'s'}`, [['Share of all '+fh.sent+' sent in '+focus, (fh.sent?Math.round(v/fh.sent*100):0)+'%']], note);
   const outcomePie = pieBlock([
-    {label:'Won',value:fh.won,color:'#4FC98A',tipHtml:outTip('Won',fh.won,'Commissioned proposals. Won ÷ all sent is the volume hit rate.')},
-    {label:'Lost',value:fh.lost,color:'#ED2429',tipHtml:outTip('Lost',fh.lost,'Proposals the client turned down or gave to someone else.')},
-    {label:'Pending',value:fh.pending,color:'#8189AC',tipHtml:outTip('Pending',fh.pending,'Submitted and still waiting for an answer. They count as not won yet.')}
+    {label:'Won',drill:{title:'Won in '+focus, year:focus, stage:'Won'},value:fh.won,color:'#4FC98A',tipHtml:outTip('Won',fh.won,'Commissioned proposals. Won ÷ all sent is the volume hit rate.')},
+    {label:'Lost',drill:{title:'Lost in '+focus, year:focus, stage:'Lost'},value:fh.lost,color:'#ED2429',tipHtml:outTip('Lost',fh.lost,'Proposals the client turned down or gave to someone else.')},
+    {label:'Pending',drill:{title:'Pending in '+focus, year:focus, stage:'Submitted'},value:fh.pending,color:'#8189AC',tipHtml:outTip('Pending',fh.pending,'Submitted and still waiting for an answer. They count as not won yet.')}
   ], {size:170, donut:0.55, center:fh.vol==null?'—':fh.vol+'%', centerSub:'volume hit rate', sliceText:s=>String(s.value), noPct:true});
   const valTip = (lbl,v,note) => tipHTML(`${lbl} — ${fmtMoney(v)}`, [['Share of the '+fmtMoney(fh.sentVal)+' sent in '+focus, (fh.sentVal?Math.round(v/fh.sentVal*100):0)+'%']], note);
   const valuePie = pieBlock([
-    {label:'Won',value:fh.wonVal,color:'#4FC98A',tipHtml:valTip('Won',fh.wonVal,'£ value of commissioned proposals. Won ÷ all sent is the value hit rate.')},
-    {label:'Lost',value:fh.lostVal,color:'#ED2429',tipHtml:valTip('Lost',fh.lostVal,'£ value of proposals that were declined.')},
-    {label:'Pending',value:fh.pendingVal,color:'#8189AC',tipHtml:valTip('Pending',fh.pendingVal,'£ value of proposals still waiting for an answer.')}
+    {label:'Won',drill:{title:'Won in '+focus, year:focus, stage:'Won'},value:fh.wonVal,color:'#4FC98A',tipHtml:valTip('Won',fh.wonVal,'£ value of commissioned proposals. Won ÷ all sent is the value hit rate.')},
+    {label:'Lost',drill:{title:'Lost in '+focus, year:focus, stage:'Lost'},value:fh.lostVal,color:'#ED2429',tipHtml:valTip('Lost',fh.lostVal,'£ value of proposals that were declined.')},
+    {label:'Pending',drill:{title:'Pending in '+focus, year:focus, stage:'Submitted'},value:fh.pendingVal,color:'#8189AC',tipHtml:valTip('Pending',fh.pendingVal,'£ value of proposals still waiting for an answer.')}
   ], {size:170, donut:0.55, center:fh.val==null?'—':fh.val+'%', centerSub:'value hit rate', sliceText:s=>fmtMoney(s.value), noPct:true, legendFmt:fmtMoney});
 
   // ---- 2. country
   const crows = countryRows(period, exEgy);
   const totalSent = crows.reduce((a,r)=>a+r.deals,0);
   const countryTip = r => tipHTML(`${r.country} — ${r.deals} proposal${r.deals===1?'':'s'} sent`, [['Share of all proposals sent', (totalSent?Math.round(r.deals/totalSent*100):0)+'%'],['Commissioned (won)', r.won],['Lost', r.lost],['Still pending', r.pending],['Volume hit rate', r.vol==null?'—':r.vol+'%'],['Value hit rate', r.val==null?'no £ value on record':r.val+'%'],['£ won', (r.wonValue||r.wonUSD) ? [r.wonValue?fmtMoney(r.wonValue):'', r.wonUSD?fmtMoney(r.wonUSD).replace('£','$'):''].filter(Boolean).join(' + ') : '—']], 'Hit rate = commissioned ÷ all sent. Volume counts proposals; value uses their £ fee. Dollar-priced deals show in $ here but have no £ value, so they are not in the value hit rate.');
-  const countryPie = pieBlock(crows.map((r,i)=>({label:r.country, value:r.deals, color:COUNTRY_COLORS[i%COUNTRY_COLORS.length], tipHtml:countryTip(r)})), {size:210, donut:0.5, center:String(totalSent), centerSub:'proposals sent'});
+  const countrySpec = r => r.country==='Other' ? null : Object.assign({title:`Proposals in ${r.country}, ${periodLabel}`, country:r.country}, period==='All'?{}:{year:Number(period)});
+  const countryPie = pieBlock(crows.map((r,i)=>({label:r.country, drill:countrySpec(r), value:r.deals, color:COUNTRY_COLORS[i%COUNTRY_COLORS.length], tipHtml:countryTip(r)})), {size:210, donut:0.5, center:String(totalSent), centerSub:'proposals sent'});
   const bar = (v,color) => v==null ? '' : `<div style="width:${Math.max(v,3)}%;height:100%;border-radius:7px;background:${color};"></div><span style="position:absolute;right:8px;top:0;line-height:14px;font-size:10px;font-weight:700;color:#F3F5FC;">${v}%</span>`;
   const countryBars = `<div style="display:flex;flex-direction:column;gap:14px;">${crows.map(r=>{
     const low = r.deals<5;
-    return `<div data-tip="${esc(countryTip(r))}"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--text-1);font-weight:600;">${esc(r.country)}</span><span style="color:var(--text-3);">${r.deals} sent · ${r.won} won</span></div>
+    return `<div data-tip="${esc(countryTip(r))}" ${r.country==='Other'?'':drillAttr(countrySpec(r))}><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--text-1);font-weight:600;">${esc(r.country)}</span><span style="color:var(--text-3);">${r.deals} sent · ${r.won} won</span></div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px;"><span style="width:42px;font-size:9.5px;color:var(--text-3);">Volume</span><div style="flex:1;height:14px;border-radius:7px;background:var(--panel-3);position:relative;overflow:hidden;">${bar(r.vol, low?'#8189AC':'#6C68D6')}</div></div>
     <div style="display:flex;align-items:center;gap:8px;"><span style="width:42px;font-size:9.5px;color:var(--text-3);">Value</span><div style="flex:1;height:14px;border-radius:7px;background:var(--panel-3);position:relative;overflow:hidden;">${bar(r.val, low?'#8189AC':'#B1A7DA')}</div></div></div>`;
   }).join('')}</div>`;
@@ -478,23 +481,23 @@ function renderAnalyticsBody(){
   const revTotal = (dv.consulting||0)+(dv.pulse||0);
   const revNote = dv.official ? `Official year-end total for ${focus}.` : `Won deals in ${focus}, split between departments using the Consulting / Pulse amounts entered on each deal (plus any manual inputs).`;
   const revTip = (lbl,v) => tipHTML(`${lbl} — ${fmtMoney(v)}`, [['Share of won revenue', (revTotal?Math.round(v/revTotal*100):0)+'%'],['Total won revenue', fmtMoney(revTotal)]], revNote);
-  const revPie = pieBlock([{label:'Consulting',value:dv.consulting,color:'#6C68D6',tipHtml:revTip('Consulting',dv.consulting)},{label:'Pulse',value:dv.pulse,color:'#B1A7DA',tipHtml:revTip('Pulse',dv.pulse)}], {size:180, legendFmt:fmtMoney});
+  const revPie = pieBlock([{label:'Consulting',drill:{title:'Won in '+focus, year:focus, stage:'Won'},value:dv.consulting,color:'#6C68D6',tipHtml:revTip('Consulting',dv.consulting)},{label:'Pulse',drill:{title:'Won in '+focus, year:focus, stage:'Won'},value:dv.pulse,color:'#B1A7DA',tipHtml:revTip('Pulse',dv.pulse)}], {size:180, legendFmt:fmtMoney});
   const dOut = deptOutcomes(focus), dAll = deptOutcomes(null);
   const DEPT_COLORS = {'Consulting':'#6C68D6','Pulse':'#B1A7DA','Cross-Practice':'#F47381'};
   const sentTotal = dOut.reduce((a,d)=>a+d.total,0);
   const deptTip = d => tipHTML(`${d.dept} — ${d.total} proposal${d.total===1?'':'s'} sent in ${focus}`, [['Share of all proposals', (sentTotal?Math.round(d.total/sentTotal*100):0)+'%'],['Commissioned (won)', d.won],['Lost', d.lost],['Still pending', d.pending],['Volume hit rate', d.vol==null?'not enough proposals':d.vol+'%'],['Value hit rate', d.val==null?'not enough proposals':d.val+'%'],['£ won of £ sent', fmtMoney(d.wonVal)+' of '+fmtMoney(d.sentVal)]], (d.dept==='Cross-Practice' ? 'Cross-Practice = proposals delivered jointly by Consulting and Pulse. ' : '')+'Hit rate = commissioned ÷ all sent; needs '+HIT_MIN_SENT+'+ proposals.');
-  const sentPie = pieBlock(dOut.map(d=>({label:d.dept, value:d.total, color:DEPT_COLORS[d.dept], tipHtml:deptTip(d)})), {size:180, donut:0.5, center:String(sentTotal), centerSub:'proposals'});
+  const sentPie = pieBlock(dOut.map(d=>({label:d.dept, drill:{title:d.dept+' proposals in '+focus, serviceLine:d.dept, year:focus}, value:d.total, color:DEPT_COLORS[d.dept], tipHtml:deptTip(d)})), {size:180, donut:0.5, center:String(sentTotal), centerSub:'proposals'});
   const outcomeRows = `<div style="display:flex;flex-direction:column;gap:16px;">${dOut.map(d=>{
     const t = Math.max(d.total,1);
-    return `<div data-tip="${esc(deptTip(d))}"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--text-1);font-weight:600;">${d.dept}</span><span style="color:var(--text-3);">${d.total} sent · ${d.vol==null?'—':d.vol+'%'} by number · ${d.val==null?'—':d.val+'%'} by value</span></div>
+    return `<div data-tip="${esc(deptTip(d))}" ${drillAttr({title:d.dept+' proposals in '+focus, serviceLine:d.dept, year:focus})}><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;"><span style="color:var(--text-1);font-weight:600;">${d.dept}</span><span style="color:var(--text-3);">${d.total} sent · ${d.vol==null?'—':d.vol+'%'} by number · ${d.val==null?'—':d.val+'%'} by value</span></div>
     <div style="display:flex;height:20px;border-radius:10px;overflow:hidden;background:var(--panel-3);">
       <div style="width:${d.won/t*100}%;background:#4FC98A;" ${tipAttr(d.dept+' — won', [['Won', d.won+' of '+d.total],['Share of this department', Math.round(d.won/t*100)+'%']], 'Commissioned proposals.')}></div><div style="width:${d.lost/t*100}%;background:#ED2429;" ${tipAttr(d.dept+' — lost', [['Lost', d.lost+' of '+d.total],['Share of this department', Math.round(d.lost/t*100)+'%']], 'Proposals the client declined.')}></div><div style="width:${d.pending/t*100}%;background:#8189AC;" ${tipAttr(d.dept+' — pending', [['Pending', d.pending+' of '+d.total],['Share of this department', Math.round(d.pending/t*100)+'%']], 'Still waiting for a decision.')}></div></div>
     <div style="display:flex;gap:14px;font-size:10.5px;color:var(--text-3);margin-top:4px;"><span style="color:#4FC98A;">${d.won} won</span><span style="color:#F47381;">${d.lost} lost</span><span>${d.pending} pending</span></div></div>`;
   }).join('')}</div>`;
   const yrs = hr.map(y=>y.year), yv = yrs.map(deptWonByYear);
-  const revBars = svgBarChart({labels:yrs.map(String), series:[{name:'Consulting',color:'#6C68D6',values:yv.map(v=>v.consulting)},{name:'Pulse',color:'#B1A7DA',values:yv.map(v=>v.pulse)}], yFmt:fmtMoney, valFmt:fmtMoney, w:540, h:250, mL:60,
+  const revBars = svgBarChart({labels:yrs.map(String), series:[{name:'Consulting',color:'#6C68D6',values:yv.map(v=>v.consulting)},{name:'Pulse',color:'#B1A7DA',values:yv.map(v=>v.pulse)}], yFmt:fmtMoney, valFmt:fmtMoney, w:540, h:250, mL:60, drillFn:(si,i)=>({title:'Won in '+yrs[i], year:yrs[i], stage:'Won'}),
     tipFn:(si,i)=>{ const v=yv[i], val=si===0?v.consulting:v.pulse, tot=(v.consulting||0)+(v.pulse||0); return tipHTML(`${yrs[i]} — ${si===0?'Consulting':'Pulse'} ${fmtMoney(val)}`, [['Share of the year', (tot?Math.round(val/tot*100):0)+'%'],['Total won revenue', fmtMoney(tot)],['Source', v.official?'Official year-end total':'Calculated from won deals']], v.official?'Closed years use the official totals from the year-end sheet.':'Open year: won deals split between departments using the amounts on each deal, plus manual inputs.'); }});
-  const hitDept = svgBarChart({labels:dOut.map(d=>d.dept), series:[{name:'Volume hit rate',color:'#6C68D6',values:dOut.map(d=>d.vol)},{name:'Value hit rate',color:'#B1A7DA',values:dOut.map(d=>d.val)}], yMax:100, yFmt:pct, valFmt:pct, w:540, h:250, mL:44,
+  const hitDept = svgBarChart({labels:dOut.map(d=>d.dept), series:[{name:'Volume hit rate',color:'#6C68D6',values:dOut.map(d=>d.vol)},{name:'Value hit rate',color:'#B1A7DA',values:dOut.map(d=>d.val)}], yMax:100, yFmt:pct, valFmt:pct, w:540, h:250, mL:44, drillFn:(si,i)=>({title:dOut[i].dept+' proposals in '+focus, serviceLine:dOut[i].dept, year:focus}),
     tipFn:(si,i)=>{ const d=dOut[i], a=dAll[i], isVol=si===0, v=isVol?d.vol:d.val, av=isVol?a.vol:a.val; return tipHTML(`${d.dept} ${isVol?'volume':'value'} hit rate — ${v==null?'n/a':v+'%'} (${focus})`, (isVol ? [['Proposals sent', d.total],['Commissioned (won)', d.won]] : [['£ sent', fmtMoney(d.sentVal)],['£ commissioned', fmtMoney(d.wonVal)]]).concat([['All years', av==null?'n/a':av+'%']]), 'Hit rate = commissioned ÷ all sent. Shown once a department has '+HIT_MIN_SENT+'+ proposals.'); }});
   const anyOfficial = hr.some(y=>officialActuals(y.year));
 
@@ -503,17 +506,17 @@ function renderAnalyticsBody(){
   const peak = season.slice().sort((a,b)=>b.avgWon-a.avgWon)[0];
   const bestRate = season.filter(s=>s.sent>=5 && s.hitRate!=null).sort((a,b)=>b.hitRate-a.hitRate)[0];
   const seasonNote = peak ? `Strongest ${mode==='quarter'?'quarter':'month'} by average won value: <b style="color:var(--text-1);">${peak.label}</b> (${fmtMoney(peak.avgWon)})${bestRate?` · Best volume hit rate: <b style="color:var(--text-1);">${bestRate.label}</b> (${bestRate.hitRate}%)`:''}.` : '';
-  const combo = svgCombo({labels:season.map(s=>s.label), bars:season.map(s=>s.avgWon), line:season.map(s=>s.hitRate), line2:season.map(s=>s.hitRateVal), years:season.map(s=>s.years), counts:season, w:700, h:290});
+  const combo = svgCombo({labels:season.map(s=>s.label), bars:season.map(s=>s.avgWon), line:season.map(s=>s.hitRate), line2:season.map(s=>s.hitRateVal), years:season.map(s=>s.years), counts:season, w:700, h:290, drillFn:i=>Object.assign({title:`Proposals in ${season[i].label}, all years`}, mode==='quarter'?{quarter:i+1}:{month:i+1})});
   const qTotal = qs.reduce((a,q)=>a+q.avgWon,0);
-  const quarterPie = pieBlock(qs.map((q,i)=>({label:q.label, value:q.avgWon, color:['#6C68D6','#4FC98A','#F47381','#8B87E0'][i], tipHtml:tipHTML(`${q.label} — ${fmtMoney(q.avgWon)} average`, [['Share of the year\'s won value', (qTotal?Math.round(q.avgWon/qTotal*100):0)+'%'],['Years averaged', q.years],['Commissioned (all years)', q.won]], 'Average won value per year in this quarter, across every year on record. A part-finished year only counts quarters it has completed.')})), {size:190, donut:0.5, legendFmt:fmtMoney});
+  const quarterPie = pieBlock(qs.map((q,i)=>({label:q.label, drill:{title:`Won in ${q.label}, all years`, quarter:i+1, stage:'Won'}, value:q.avgWon, color:['#6C68D6','#4FC98A','#F47381','#8B87E0'][i], tipHtml:tipHTML(`${q.label} — ${fmtMoney(q.avgWon)} average`, [['Share of the year\'s won value', (qTotal?Math.round(q.avgWon/qTotal*100):0)+'%'],['Years averaged', q.years],['Commissioned (all years)', q.won]], 'Average won value per year in this quarter, across every year on record. A part-finished year only counts quarters it has completed.')})), {size:190, donut:0.5, legendFmt:fmtMoney});
 
   return `
   <div class="panel">
     <div class="panel-head"><div><div class="panel-title">Hit Rate Analysis</div><div class="panel-title-sm">Commissioned proposals ÷ all proposals sent — by number and by value, this year and back</div></div></div>
     <div style="display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:26px;align-items:start;">
       <div>${sub('Hit rate by year')}${hitBars}</div>
-      <div>${sub(`Volume — ${focus} proposals`)}${pieTotal('Total volume', String(fh.sent), 'proposals sent', tipAttr(`Total volume — ${fh.sent} proposals`, [['Won', fh.won],['Lost', fh.lost],['Pending', fh.pending]], `Every proposal sent in ${focus}, by number.`))}${outcomePie}</div>
-      <div>${sub(`Value — ${focus} £ sent`)}${pieTotal('Total value', fmtMoney(fh.sentVal), 'sent', tipAttr(`Total value — ${fmtMoney(fh.sentVal)}`, [['Won', fmtMoney(fh.wonVal)],['Lost', fmtMoney(fh.lostVal)],['Pending', fmtMoney(fh.pendingVal)]], `£ value of every proposal sent in ${focus}. Proposals priced only in dollars are not included.`))}${valuePie}</div>
+      <div>${sub(`Volume — ${focus} proposals`)}${pieTotal('Total volume', String(fh.sent), 'proposals sent', drillClick({title:'Proposals sent in '+focus, year:focus})+' '+tipAttr(`Total volume — ${fh.sent} proposals`, [['Won', fh.won],['Lost', fh.lost],['Pending', fh.pending]], `Every proposal sent in ${focus}, by number.`))}${outcomePie}</div>
+      <div>${sub(`Value — ${focus} £ sent`)}${pieTotal('Total value', fmtMoney(fh.sentVal), 'sent', drillClick({title:'Proposals sent in '+focus, year:focus})+' '+tipAttr(`Total value — ${fmtMoney(fh.sentVal)}`, [['Won', fmtMoney(fh.wonVal)],['Lost', fmtMoney(fh.lostVal)],['Pending', fmtMoney(fh.pendingVal)]], `£ value of every proposal sent in ${focus}. Proposals priced only in dollars are not included.`))}${valuePie}</div>
     </div>
     <div class="section-note" style="margin:14px 0 0 0;"><b style="color:var(--text-1);">Volume hit rate</b> — number of proposals: ${fh.won} commissioned ÷ ${fh.sent} sent = ${fh.vol==null?'—':fh.vol+'%'}. <b style="color:var(--text-1);">Value hit rate</b> — financial value: ${fmtMoney(fh.wonVal)} ÷ ${fmtMoney(fh.sentVal)} sent = ${fh.val==null?'—':fh.val+'%'}. Pending proposals count as not won yet, so the most recent months look lower until clients answer. ${fh.usdOnly} ${focus} proposal${fh.usdOnly===1?'':'s'} priced only in dollars ${fh.usdOnly===1?'is':'are'} counted by number but left out of the value figures.</div>
     <div style="margin-top:24px;">

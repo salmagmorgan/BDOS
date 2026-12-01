@@ -260,7 +260,7 @@ function renderMeetingWorkspace(m){
       <div class="panel-head" style="align-items:flex-start;">
         <div>
           <div class="panel-title">${n+1}. ${esc(it.name)}</div>
-          <div class="panel-title-sm" style="text-transform:none;letter-spacing:0;">${esc(it.client||'')} · ${fmtMoney(it.snap.value)} · ${esc(stageLabel(it.snap.stage))} · ${esc(it.owner||'unassigned')}${o?` · <a href="#" onclick="event.preventDefault();openOppDrawer('${o.id}')" style="color:var(--brass-bright);">open proposal</a>`:''}</div>
+          <div class="panel-title-sm" style="text-transform:none;letter-spacing:0;">${it.client?clientLink(it.client):''} · ${fmtMoney(it.snap.value)} · ${esc(stageLabel(it.snap.stage))} · ${it.owner?ownerLink(it.owner):'unassigned'}${o?` · <a href="#" onclick="event.preventDefault();openOppDrawer('${o.id}')" style="color:var(--brass-bright);">open proposal</a>`:''}</div>
           <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
             ${before?deltaBadges(before.snap, it.snap).replace(/class="pill"/g,'class="pill" title="Since the previous meeting"'):'<span class="pill" style="font-size:10.5px;">First time discussed</span>'}
             ${nowSnap && deltaBadges(it.snap, nowSnap) ? `<span style="font-size:11px;color:var(--text-3);">since this meeting:</span> ${deltaBadges(it.snap, nowSnap)}` : ''}

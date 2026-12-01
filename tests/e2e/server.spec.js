@@ -114,8 +114,11 @@ test('a proposal added in the form is saved for everyone and survives a reload',
   const saved = (await serverValue(request, context, 'bdos:opportunities')).find((o) => o.name === 'E2E Market Entry Study');
   expect(saved).toMatchObject({ client: 'E2E Client', value: 250000 });
 
+  // A reload stays on the page it was on, and the new proposal is there.
+  const before = await page.evaluate(() => [location.hash, state.view]);
   await page.reload();
-  await expect(page.locator('#view-root .kpi-card').first()).toBeVisible();
+  await page.waitForFunction((v) => state.view === v && state.opportunities.length > 0, before[1]);
+  expect(await page.evaluate(() => [location.hash, state.view])).toEqual(before);
   expect(await page.evaluate(() => state.opportunities.some((o) => o.name === 'E2E Market Entry Study'))).toBe(true);
 
   // The audit trail records who did it.

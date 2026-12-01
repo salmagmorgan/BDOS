@@ -38,10 +38,10 @@ function renderHistorical(){
 
   const kpis = `
   <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
-    <div class="kpi-card"><div class="kpi-label">Total Value Tracked</div><div class="kpi-value">${fmtMoney(totalValue)}</div><div class="kpi-delta">${yearOpps.length} opportunities</div></div>
-    <div class="kpi-card"><div class="kpi-label">Won Value</div><div class="kpi-value">${fmtMoney(wonValue)}</div><div class="kpi-delta">${won.length} commissioned</div></div>
-    <div class="kpi-card" ${tipAttr('Hit rate — '+y, [['Proposals sent', hsY.sent],['Won', hsY.won],['Volume hit rate', hsY.vol==null?'—':hsY.vol+'%'],['Value hit rate', hsY.val==null?'—':hsY.val+'%']], 'Commissioned proposals ÷ all proposals sent, by number and by £ value.')}><div class="kpi-label">Hit Rate</div><div class="kpi-value">${hsY.vol===null?'—':hsY.vol+'<span class="unit">%</span>'}</div><div class="kpi-delta">${hsY.won} of ${hsY.sent} sent · ${hsY.val===null?'—':hsY.val+'%'} by value</div></div>
-    <div class="kpi-card"><div class="kpi-label">Proposals Logged</div><div class="kpi-value">${yearProps.length}</div><div class="kpi-delta">In the library for ${y}</div></div>
+    <div class="kpi-card" ${drillClick({title:'Proposals in '+y, year:y})}><div class="kpi-label">Total Value Tracked</div><div class="kpi-value">${fmtMoney(totalValue)}</div><div class="kpi-delta">${yearOpps.length} opportunities</div></div>
+    <div class="kpi-card" ${drillClick({title:'Won in '+y, year:y, stage:'Won'})}><div class="kpi-label">Won Value</div><div class="kpi-value">${fmtMoney(wonValue)}</div><div class="kpi-delta">${won.length} commissioned</div></div>
+    <div class="kpi-card" ${drillClick({title:'Proposals sent in '+y, year:y})} ${tipAttr('Hit rate — '+y, [['Proposals sent', hsY.sent],['Won', hsY.won],['Volume hit rate', hsY.vol==null?'—':hsY.vol+'%'],['Value hit rate', hsY.val==null?'—':hsY.val+'%']], 'Commissioned proposals ÷ all proposals sent, by number and by £ value.')}><div class="kpi-label">Hit Rate</div><div class="kpi-value">${hsY.vol===null?'—':hsY.vol+'<span class="unit">%</span>'}</div><div class="kpi-delta">${hsY.won} of ${hsY.sent} sent · ${hsY.val===null?'—':hsY.val+'%'} by value</div></div>
+    <div class="kpi-card" ${drillClick({title:'Proposals in '+y, year:y})}><div class="kpi-label">Proposals Logged</div><div class="kpi-value">${yearProps.length}</div><div class="kpi-delta">In the library for ${y}</div></div>
   </div>`;
 
   const sectorStats = {};
@@ -52,7 +52,7 @@ function renderHistorical(){
     <div class="panel-head"><div><div class="panel-title">${y} Hit Rate by Sector</div><div class="panel-title-sm">Commissioned ÷ all proposals sent</div></div></div>
     <table><thead><tr><th>Sector</th><th>Sent</th><th>Won</th><th>Volume hit rate</th><th>Value hit rate</th></tr></thead><tbody>
       ${sectorRows.map(s=>{ const d=hitStats(sectorStats[s]);
-        return `<tr ${tipAttr(s+' — '+y, [['Proposals sent', d.sent],['Won', d.won],['Lost', d.lost],['Pending', d.pending],['Value won', fmtMoney(d.wonVal)+' of '+fmtMoney(d.sentVal)+' sent']], 'Volume hit rate = won ÷ sent by number. Value hit rate = £ won ÷ £ sent.')}><td>${esc(s)}</td><td style="font-family:var(--font-mono)">${d.sent}</td><td style="font-family:var(--font-mono);color:var(--teal)">${d.won}</td><td style="font-family:var(--font-mono)">${d.vol}%</td><td style="font-family:var(--font-mono)">${d.val==null?'—':d.val+'%'}</td></tr>`;
+        return `<tr class="row" ${drillClick({title:s+' proposals in '+y, sector:s, year:y})} ${tipAttr(s+' — '+y, [['Proposals sent', d.sent],['Won', d.won],['Lost', d.lost],['Pending', d.pending],['Value won', fmtMoney(d.wonVal)+' of '+fmtMoney(d.sentVal)+' sent']], 'Volume hit rate = won ÷ sent by number. Value hit rate = £ won ÷ £ sent.')}><td>${esc(s)}</td><td style="font-family:var(--font-mono)">${d.sent}</td><td style="font-family:var(--font-mono);color:var(--teal)">${d.won}</td><td style="font-family:var(--font-mono)">${d.vol}%</td><td style="font-family:var(--font-mono)">${d.val==null?'—':d.val+'%'}</td></tr>`;
       }).join('')}
     </tbody></table>
   </div>` : '';
@@ -169,8 +169,8 @@ function renderHistoricalCompare(){
 
   const kpis = `
   <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);">
-    <div class="kpi-card"><div class="kpi-label">Won value</div><div class="kpi-value">${fmtMoney(tot.b.wonVal)}</div><div class="kpi-delta" style="color:${totDelta>=0?'var(--teal)':'var(--brick)'};">${totDelta>=0?'▲':'▼'} ${fmtMoney(Math.abs(totDelta))} vs ${fmtMoney(tot.a.wonVal)} in ${c.a}</div></div>
-    <div class="kpi-card"><div class="kpi-label">Proposals sent</div><div class="kpi-value">${tot.b.sent}</div><div class="kpi-delta">${tot.b.sent-tot.a.sent>=0?'+':''}${tot.b.sent-tot.a.sent} vs ${tot.a.sent} in ${c.a}</div></div>
+    <div class="kpi-card" ${drillClick({title:'Won in '+c.b, year:c.b, stage:'Won'})}><div class="kpi-label">Won value</div><div class="kpi-value">${fmtMoney(tot.b.wonVal)}</div><div class="kpi-delta" style="color:${totDelta>=0?'var(--teal)':'var(--brick)'};">${totDelta>=0?'▲':'▼'} ${fmtMoney(Math.abs(totDelta))} vs ${fmtMoney(tot.a.wonVal)} in ${c.a}</div></div>
+    <div class="kpi-card" ${drillClick({title:'Proposals sent in '+c.b, year:c.b})}><div class="kpi-label">Proposals sent</div><div class="kpi-value">${tot.b.sent}</div><div class="kpi-delta">${tot.b.sent-tot.a.sent>=0?'+':''}${tot.b.sent-tot.a.sent} vs ${tot.a.sent} in ${c.a}</div></div>
     <div class="kpi-card"><div class="kpi-label">Hit rate</div><div class="kpi-value">${hit(tHb)}</div><div class="kpi-delta">${hit(tHa)} in ${c.a}</div></div>
     <div class="kpi-card"><div class="kpi-label">${c.by==='client'?'Clients':'Sectors'} active</div><div class="kpi-value">${rows.filter(r=>r.b.sent||r.b.won).length}</div><div class="kpi-delta">${rows.filter(r=>r.a.sent||r.a.won).length} in ${c.a}${c.by==='client'?` · ${rows.filter(r=>r.tag==='new').length} new, ${rows.filter(r=>r.tag==='gone').length} not repeated`:''}</div></div>
   </div>`;
@@ -182,9 +182,9 @@ function renderHistoricalCompare(){
     <div style="overflow-x:auto;"><table>
       <thead><tr><th>${c.by==='client'?'Client':'Sector'}</th><th>Sent ${c.a}</th><th>Sent ${c.b}</th><th>Won ${c.a}</th><th>Won ${c.b}</th><th>Change in won value</th><th>Hit rate ${c.a}</th><th>Hit rate ${c.b}</th></tr></thead>
       <tbody>
-        ${shown.map(r=>`<tr ${tipAttr(r.label, [[`Proposals ${c.a}`, `${r.a.sent} (${fmtMoney(r.a.sentVal)})`],[`Proposals ${c.b}`, `${r.b.sent} (${fmtMoney(r.b.sentVal)})`],[`Won ${c.a}`, `${r.a.won} · ${fmtMoney(r.a.wonVal)}`],[`Won ${c.b}`, `${r.b.won} · ${fmtMoney(r.b.wonVal)}`]], null)}>
+        ${shown.map(r=>`<tr class="row" ${drillClick({title:`${r.label}, ${c.a} and ${c.b}`, ids:r.a.list.concat(r.b.list).map(o=>o.id)})} ${tipAttr(r.label, [[`Proposals ${c.a}`, `${r.a.sent} (${fmtMoney(r.a.sentVal)})`],[`Proposals ${c.b}`, `${r.b.sent} (${fmtMoney(r.b.sentVal)})`],[`Won ${c.a}`, `${r.a.won} · ${fmtMoney(r.a.wonVal)}`],[`Won ${c.b}`, `${r.b.won} · ${fmtMoney(r.b.wonVal)}`]], null)}>
           <td><b>${esc(r.label)}</b>${tag(r)}</td>
-          <td style="font-family:var(--font-mono);">${r.a.sent}</td><td style="font-family:var(--font-mono);">${r.b.sent}</td>
+          <td style="font-family:var(--font-mono);" ${r.a.sent?drillClick({title:`${r.label}, ${c.a}`, ids:r.a.list.map(o=>o.id)}):''}>${r.a.sent}</td><td style="font-family:var(--font-mono);" ${r.b.sent?drillClick({title:`${r.label}, ${c.b}`, ids:r.b.list.map(o=>o.id)}):''}>${r.b.sent}</td>
           <td style="font-family:var(--font-mono);">${fmtMoney(r.a.wonVal)}</td><td style="font-family:var(--font-mono);">${fmtMoney(r.b.wonVal)}</td>
           ${deltaCell(r.dWon, r.dWonPct, true)}
           <td>${hit(r.hitA)}</td><td>${hit(r.hitB)}</td>

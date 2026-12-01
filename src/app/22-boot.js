@@ -34,6 +34,7 @@ async function boot(){
   state.lastRole = await loadKey('bdos:lastRole', 'editor');
   state.copilotSeen = await loadKey('bdos:copilotSeen', false);
   installViewerGuards();
+  applyRoute(location.hash);
   if(BDOS_STORE.mode==='server'){
     const sess = BDOS_STORE.session;
     state.currentUser = sess.name; state.role = sess.role; state.identityRequired = false;

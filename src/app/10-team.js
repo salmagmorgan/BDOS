@@ -34,8 +34,8 @@ function renderTeam(){
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
-          <div><div style="font-family:var(--font-display);font-size:17px;color:var(--parchment);">${totalWorked}</div><div style="font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-3);margin-top:2px;">Proposals Handled</div></div>
-          <div style="text-align:center;"><div style="font-family:var(--font-display);font-size:17px;color:var(--teal);">${load}</div><div style="font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-3);margin-top:2px;">Pending Workload</div></div>
+          <div ${drillClick({title:t.name+"'s proposals in "+CURRENT_YEAR(), owner:t.name, year:CURRENT_YEAR()})}><div style="font-family:var(--font-display);font-size:17px;color:var(--parchment);">${totalWorked}</div><div style="font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-3);margin-top:2px;">Proposals Handled</div></div>
+          <div style="text-align:center;" ${drillClick({title:t.name+"'s pending proposals", owner:t.name, year:CURRENT_YEAR(), stage:'Submitted'})}><div style="font-family:var(--font-display);font-size:17px;color:var(--teal);">${load}</div><div style="font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-3);margin-top:2px;">Pending Workload</div></div>
           <div style="text-align:right;"><div style="font-family:var(--font-display);font-size:17px;color:var(--brass);">${sectorsCount}</div><div style="font-size:9px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-3);margin-top:2px;">Sectors</div></div>
         </div>
         <div class="capacity-bar" style="margin-bottom:12px;"><div class="capacity-fill" style="width:${pct}%;background:${barColor}"></div></div>

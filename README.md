@@ -178,6 +178,16 @@ This runs the unit tests, the build, and the browser tests. The browser tests ne
 
 The Share via Outlook buttons (on proposals in preparation, the whole preparation list, initiatives, and invite links) open a dialog with To, Cc, subject and message filled in. You can edit them, then choose Outlook on the web or the Outlook app; Outlook opens with the email ready and you press Send there. BDOS never sends email itself. Addresses come from each person's Work email in BD Calibers, so add those once. Very long messages are shortened to fit an email link; Copy text gives the full version.
 
+## Clicking through the numbers
+
+Most numbers in BDOS open the proposals behind them: the summary and cards on the Executive Center, the bars, slices, heat-map cells and country and department rows in Performance & Analytics, the cards, sector rows and compare rows in Historical Business, the counts on each BD Caliber, and the quarters in the Forecast. The list that opens shows sent, won, lost, pending and hit rate for just those proposals, sorts by value, date, client or stage, and exports to Excel. Clicking a proposal opens its details with a link back to the list.
+
+In a proposal's details, the client name lists every proposal for that client, the owner lists everything they own, the sector and department tags list that year's proposals in them, and "Discussed in BD meetings" links to each meeting that had it on the agenda. On a meeting, the client and owner of each item work the same way.
+
+## Page links and the Back button
+
+Each page has its own address, such as `#/pipeline`, `#/meetings/<id>`, `#/historical/2025` or `#/historical/compare`. The browser's Back and Forward buttons move between pages, a reload keeps you on the same page, and the link button at the top right copies the address of the page you're on, so you can send a colleague straight to a meeting or a year.
+
 ## Known limits
 
 - Attachments are capped at 3 MB each, as in the original. Vercel limits a request to 4.5 MB, and a 3 MB file is about 4.2 MB once encoded, so the cap must not go higher on Vercel.

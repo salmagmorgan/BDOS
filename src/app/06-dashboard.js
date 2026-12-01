@@ -25,8 +25,8 @@ function renderDashboard(){
       </div>
       <div class="hero-stats">
         ${showCompanyTarget() ? `<div class="hero-stat" ${tipAttr(CURRENT_YEAR()+' target progress', [['Won so far', fmtMoney(heroWonVal)],['Target', heroTarget?fmtMoney(heroTarget):'not set'],['Reached', heroTarget?Math.round(heroWonVal/heroTarget*100)+'%':'—'],['Still to win', heroTarget?fmtMoney(Math.max(0,heroTarget-heroWonVal)):'—']], 'Won revenue (commissioned proposals plus manual inputs, or the official year-end total for a closed year) against the company target.')}><div class="hero-stat-value">${fmtMoney(heroWonVal)}<span style="font-size:14px;color:var(--text-3);"> / ${heroTarget?fmtMoney(heroTarget):'—'}</span></div><div class="hero-stat-label">${CURRENT_YEAR()} Target Progress</div></div>` : `<div class="hero-stat" ${tipAttr('Won in '+CURRENT_YEAR(), [['Won so far', fmtMoney(heroWonVal)]], 'Won revenue: commissioned proposals plus manual inputs, or the official year-end total for a closed year.')}><div class="hero-stat-value">${fmtMoney(heroWonVal)}</div><div class="hero-stat-label">Won in ${CURRENT_YEAR()}</div></div>`}
-        <div class="hero-stat" ${tipAttr('Hit rate — '+CURRENT_YEAR(), [['Proposals sent', hs.sent],['Commissioned (won)', hs.won],['Lost', hs.lost],['Still pending', hs.pending],['Volume hit rate', hs.vol==null?'—':hs.vol+'%  ('+hs.won+' of '+hs.sent+')'],['Value hit rate', hs.val==null?'—':hs.val+'%  ('+fmtMoney(hs.wonVal)+' of '+fmtMoney(hs.sentVal)+')']], 'Hit rate = commissioned proposals ÷ all proposals sent. Volume counts proposals; value uses their £ fee. Pending proposals count as not won yet.')}><div class="hero-stat-value">${hs.vol===null?'—':hs.vol+'%'}<span style="font-size:14px;color:var(--text-3);"> / ${hs.val===null?'—':hs.val+'%'}</span></div><div class="hero-stat-label">Hit Rate · Volume / Value</div></div>
-        <div class="hero-stat" ${tipAttr('Proposals this year', [['Total logged', allProps.length],['Won', wonProps],['Lost', lostProps],['Pending', pendingProps.length]], 'Every proposal logged from January to date, whatever its outcome.')}><div class="hero-stat-value">${allProps.length}</div><div class="hero-stat-label">Proposals — Jan to Date</div></div>
+        <div class="hero-stat" ${drillClick({title:'Proposals sent in '+CURRENT_YEAR(), year:CURRENT_YEAR()})} ${tipAttr('Hit rate — '+CURRENT_YEAR(), [['Proposals sent', hs.sent],['Commissioned (won)', hs.won],['Lost', hs.lost],['Still pending', hs.pending],['Volume hit rate', hs.vol==null?'—':hs.vol+'%  ('+hs.won+' of '+hs.sent+')'],['Value hit rate', hs.val==null?'—':hs.val+'%  ('+fmtMoney(hs.wonVal)+' of '+fmtMoney(hs.sentVal)+')']], 'Hit rate = commissioned proposals ÷ all proposals sent. Volume counts proposals; value uses their £ fee. Pending proposals count as not won yet.')}><div class="hero-stat-value">${hs.vol===null?'—':hs.vol+'%'}<span style="font-size:14px;color:var(--text-3);"> / ${hs.val===null?'—':hs.val+'%'}</span></div><div class="hero-stat-label">Hit Rate · Volume / Value</div></div>
+        <div class="hero-stat" ${drillClick({title:'Proposals in '+CURRENT_YEAR(), year:CURRENT_YEAR()})} ${tipAttr('Proposals this year', [['Total logged', allProps.length],['Won', wonProps],['Lost', lostProps],['Pending', pendingProps.length]], 'Every proposal logged from January to date, whatever its outcome.')}><div class="hero-stat-value">${allProps.length}</div><div class="hero-stat-label">Proposals — Jan to Date</div></div>
       </div>
     </div>
   </div>`;
@@ -38,17 +38,17 @@ function renderDashboard(){
   const lostPropsValue = lostPropsList.reduce((s,p)=>s+oppValueOf(p),0);
   const kpis = `
   <div class="kpi-row" style="grid-template-columns:repeat(3,1fr);">
-    <div class="kpi-card" ${tipAttr('Total won', [['Proposals won', wonProps],['Their value', fmtMoney(wonPropsValue)]], 'Proposals this year that were commissioned, and the £ value of those deals.')}>
+    <div class="kpi-card" ${drillClick({title:'Won in '+CURRENT_YEAR(), year:CURRENT_YEAR(), stage:'Won'})} ${tipAttr('Total won', [['Proposals won', wonProps],['Their value', fmtMoney(wonPropsValue)]], 'Proposals this year that were commissioned, and the £ value of those deals.')}>
       <div class="kpi-label">Total Won</div>
       <div class="kpi-value">${wonProps}</div>
       <div class="kpi-delta up">${fmtMoney(wonPropsValue)}</div>
     </div>
-    <div class="kpi-card" ${tipAttr('Pending proposals', [['Waiting for a decision', pendingProps.length]], 'Submitted proposals with no answer yet. They are not counted as won or lost.')}>
+    <div class="kpi-card" ${drillClick({title:'Pending in '+CURRENT_YEAR(), year:CURRENT_YEAR(), stage:'Submitted'})} ${tipAttr('Pending proposals', [['Waiting for a decision', pendingProps.length]], 'Submitted proposals with no answer yet. They are not counted as won or lost.')}>
       <div class="kpi-label">Pending</div>
       <div class="kpi-value">${pendingProps.length}</div>
       <div class="kpi-delta">Awaiting decision</div>
     </div>
-    <div class="kpi-card" ${tipAttr('Total lost', [['Proposals lost', lostProps],['Their value', fmtMoney(lostPropsValue)]], 'Proposals this year the client declined, and the £ value of those deals.')}>
+    <div class="kpi-card" ${drillClick({title:'Lost in '+CURRENT_YEAR(), year:CURRENT_YEAR(), stage:'Lost'})} ${tipAttr('Total lost', [['Proposals lost', lostProps],['Their value', fmtMoney(lostPropsValue)]], 'Proposals this year the client declined, and the £ value of those deals.')}>
       <div class="kpi-label">Total Lost</div>
       <div class="kpi-value">${lostProps}</div>
       <div class="kpi-delta down">${fmtMoney(lostPropsValue)}</div>
@@ -63,8 +63,8 @@ function renderDashboard(){
   <div class="panel" style="grid-row:span 2;">
     <div class="panel-head"><div><div class="panel-title">Hit Rate</div><div class="panel-title-sm">${CURRENT_YEAR()}, commissioned ÷ all sent</div></div></div>
     <div style="display:flex;justify-content:space-between;margin-bottom:10px;">
-      <div ${tipAttr('Won', [['Proposals', hs.won],['Value', fmtMoney(hs.wonVal)]], 'Commissioned proposals.')}><div style="font-family:var(--font-display);font-size:22px;color:var(--teal);">${hs.won}</div><div style="font-size:11px;color:var(--text-3);">Won · ${fmtMoney(wonValTotal)}</div></div>
-      <div style="text-align:right;" ${tipAttr('Lost', [['Proposals', hs.lost],['Value', fmtMoney(hs.lostVal)]], 'Proposals the client declined.')}><div style="font-family:var(--font-display);font-size:22px;color:var(--brick);">${hs.lost}</div><div style="font-size:11px;color:var(--text-3);">Lost · ${fmtMoney(lostValTotal)}</div></div>
+      <div ${drillClick({title:'Won in '+CURRENT_YEAR(), year:CURRENT_YEAR(), stage:'Won'})} ${tipAttr('Won', [['Proposals', hs.won],['Value', fmtMoney(hs.wonVal)]], 'Commissioned proposals.')}><div style="font-family:var(--font-display);font-size:22px;color:var(--teal);">${hs.won}</div><div style="font-size:11px;color:var(--text-3);">Won · ${fmtMoney(wonValTotal)}</div></div>
+      <div style="text-align:right;" ${drillClick({title:'Lost in '+CURRENT_YEAR(), year:CURRENT_YEAR(), stage:'Lost'})} ${tipAttr('Lost', [['Proposals', hs.lost],['Value', fmtMoney(hs.lostVal)]], 'Proposals the client declined.')}><div style="font-family:var(--font-display);font-size:22px;color:var(--brick);">${hs.lost}</div><div style="font-size:11px;color:var(--text-3);">Lost · ${fmtMoney(lostValTotal)}</div></div>
     </div>
     <div style="height:10px;border-radius:6px;overflow:hidden;display:flex;background:var(--panel-3);">
       <div style="width:${hs.won/sentTot*100}%;background:var(--teal);"></div>
@@ -81,7 +81,7 @@ function renderDashboard(){
       <span>Value hit rate</span><b style="color:var(--text-1)">${hs.val==null?'—':hs.val+'%'}</b>
     </div>
     <div class="hairline"></div>
-    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);" ${drillClick({title:'Open pipeline, '+CURRENT_YEAR(), year:CURRENT_YEAR(), stage:'Submitted'})}>
       <span>Open pipeline</span><b style="color:var(--text-1)">${openOpps().length}</b>
     </div>
     <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);margin-top:6px;">
@@ -130,7 +130,7 @@ function renderDashboard(){
   <div class="panel">
     <div class="panel-head">
       <div>
-        <div style="font-size:11.5px;color:var(--amber);font-weight:600;margin-bottom:4px;">${highPotential.length} high-potential proposal${highPotential.length===1?'':'s'} pending · ${fmtMoney(highPotentialValue)} combined</div>
+        <div style="font-size:11.5px;color:var(--amber);font-weight:600;margin-bottom:4px;"><span ${drillClick({title:'High-potential pending, '+CURRENT_YEAR(), year:CURRENT_YEAR(), stage:'Submitted', minValue:state.highPotentialThreshold||1000000})}>${highPotential.length} high-potential proposal${highPotential.length===1?'':'s'} pending · ${fmtMoney(highPotentialValue)} combined</span></div>
         <div class="panel-title">Largest Open Opportunities</div>
         <div class="panel-title-sm">By deal value</div>
       </div>
@@ -139,10 +139,10 @@ function renderDashboard(){
     ${topOpps.length ? `<table><thead><tr><th>Opportunity</th><th>Sector</th><th>Stage</th><th>Value</th><th>Owner</th></tr></thead><tbody>
       ${topOpps.map(o=>`<tr class="row" onclick="openOppDrawer('${o.id}')">
         <td><b>${esc(o.name)}</b><div style="color:var(--text-3);font-size:11px;">${esc(o.client||'')}</div></td>
-        <td>${esc(o.sector||'—')}</td>
+        <td>${o.sector?drillLink(o.sector, {title:o.sector+' proposals in '+CURRENT_YEAR(), sector:o.sector, year:CURRENT_YEAR()}):'—'}</td>
         <td>${stagePill(o.stage)}</td>
         <td style="font-family:var(--font-mono)">${fmtOppValue(o)}</td>
-        <td>${o.owner?`<span class="avatar" style="width:22px;height:22px;font-size:9.5px;">${initials(o.owner)}</span>`:'—'}</td>
+        <td>${o.owner?`<span class="avatar" style="width:22px;height:22px;font-size:9.5px;" ${drillClick({title:'Proposals owned by '+o.owner, owner:o.owner})} title="${esc(o.owner)}">${initials(o.owner)}</span>`:'—'}</td>
       </tr>`).join('')}
     </tbody></table>` : emptyState('pipeline','No opportunities yet','Add your first proposal to start tracking pipeline.', "openOppModal()", 'Add Proposal')}
   </div>`;

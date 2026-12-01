@@ -12,7 +12,8 @@ function buildForecast(){
   list.forEach(o=>{
     const q = quarterOf(o.expectedCloseDate);
     if(!q) return;
-    if(!map[q]) map[q] = {value:0, weighted:0, count:0};
+    if(!map[q]) map[q] = {value:0, weighted:0, count:0, ids:[]};
+    map[q].ids.push(o.id);
     map[q].value += Number(o.value)||0;
     map[q].weighted += (Number(o.value)||0) * ((Number(o.probability)||STAGE_PROB[o.stage]||0)/100);
     map[q].count += 1;
@@ -112,13 +113,13 @@ function renderForecastBody(){
   const totalWeighted = quarters.reduce((s,q)=>s+map[q].weighted,0);
   return `
   <div class="kpi-row" style="grid-template-columns:repeat(3,1fr);">
-    <div class="kpi-card" ${tipAttr('Forecasted pipeline', [['Total value', fmtMoney(totalValue)],['Quarters covered', quarters.length]], 'Full value of every open proposal that has an expected close date, before any probability is applied.')}><div class="kpi-label">Forecasted Pipeline</div><div class="kpi-value">${fmtMoney(totalValue)}</div><div class="kpi-delta">Across ${quarters.length} quarter${quarters.length===1?'':'s'}</div></div>
-    <div class="kpi-card" ${tipAttr('Weighted forecast', [['Weighted value', fmtMoney(totalWeighted)],['Total value', fmtMoney(totalValue)]], 'Each open proposal is multiplied by its win chance (High 80%, Medium 50%, Low 20%) and added up — the revenue you can reasonably expect.')}><div class="kpi-label">Weighted Forecast</div><div class="kpi-value">${fmtMoney(totalWeighted)}</div><div class="kpi-delta">Probability-adjusted revenue outlook</div></div>
-    <div class="kpi-card"><div class="kpi-label">Undated Opportunities</div><div class="kpi-value" style="${undated.length?'color:var(--amber)':''}">${undated.length}</div><div class="kpi-delta">Missing expected close date</div></div>
+    <div class="kpi-card" ${drillClick({title:'Open proposals with a close date', ids:quarters.flatMap(q=>map[q].ids)})} ${tipAttr('Forecasted pipeline', [['Total value', fmtMoney(totalValue)],['Quarters covered', quarters.length]], 'Full value of every open proposal that has an expected close date, before any probability is applied.')}><div class="kpi-label">Forecasted Pipeline</div><div class="kpi-value">${fmtMoney(totalValue)}</div><div class="kpi-delta">Across ${quarters.length} quarter${quarters.length===1?'':'s'}</div></div>
+    <div class="kpi-card" ${drillClick({title:'Open proposals with a close date', ids:quarters.flatMap(q=>map[q].ids)})} ${tipAttr('Weighted forecast', [['Weighted value', fmtMoney(totalWeighted)],['Total value', fmtMoney(totalValue)]], 'Each open proposal is multiplied by its win chance (High 80%, Medium 50%, Low 20%) and added up — the revenue you can reasonably expect.')}><div class="kpi-label">Weighted Forecast</div><div class="kpi-value">${fmtMoney(totalWeighted)}</div><div class="kpi-delta">Probability-adjusted revenue outlook</div></div>
+    <div class="kpi-card" ${undated.length?drillClick({title:'Open proposals with no close date', ids:undated.map(o=>o.id)}):''}><div class="kpi-label">Undated Opportunities</div><div class="kpi-value" style="${undated.length?'color:var(--amber)':''}">${undated.length}</div><div class="kpi-delta">Missing expected close date</div></div>
   </div>
   <div class="panel">
     <div class="panel-head"><div><div class="panel-title">Weighted Revenue by Quarter</div><div class="panel-title-sm">Full value vs. probability-weighted</div></div></div>
-    ${svgBarChart({labels:quarters, series:[{name:'Total value',color:'rgba(108,104,214,0.45)',values:quarters.map(q=>map[q].value)},{name:'Weighted value',color:'#6C68D6',values:quarters.map(q=>map[q].weighted)}], yFmt:fmtMoney, valFmt:fmtMoney, w:900, h:300, mL:62,
+    ${svgBarChart({labels:quarters, series:[{name:'Total value',color:'rgba(108,104,214,0.45)',values:quarters.map(q=>map[q].value)},{name:'Weighted value',color:'#6C68D6',values:quarters.map(q=>map[q].weighted)}], yFmt:fmtMoney, valFmt:fmtMoney, w:900, h:300, drillFn:(si,i)=>({title:'Expected to close in '+quarters[i], ids:map[quarters[i]].ids}), mL:62,
       tipFn:(si,i)=>{ const q=quarters[i], m=map[q]; return tipHTML(`${q} — ${si===0?'total value':'weighted value'} ${fmtMoney(si===0?m.value:m.weighted)}`, [['Open proposals expected to close', m.count],['Total value', fmtMoney(m.value)],['Weighted value', fmtMoney(m.weighted)]], 'Total value adds up every open proposal expected to close that quarter. Weighted value multiplies each one by its win chance (High 80%, Medium 50%, Low 20%), so it is the more realistic number.'); }})}
   </div>
   ${planTargetPanelHTML()}

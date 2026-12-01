@@ -332,25 +332,27 @@ function confirmCrossPracticeSplit(id, markWonAfter){
 }
 
 /* ---- Opportunity Drawer (detail view) ---- */
-function openOppDrawer(id){
+function openOppDrawer(id, fromList){
   const o = state.opportunities.find(x=>x.id===id);
   if(!o) return;
+  if(!fromList) state.drillSpec = null;
+  const meetings = meetingsMentioning(o);
   const linkedProposals = state.proposals.filter(p=>p.opportunityId===id);
   document.getElementById('modal-root').innerHTML = `
   <div class="drawer-overlay" onclick="closeDrawer()"></div>
   <div class="drawer">
     <div class="modal-head">
-      <div><div class="modal-title">${esc(o.name)}</div><div style="font-size:12px;color:var(--text-3);margin-top:3px;">${esc(o.client||'—')}</div></div>
+      <div>${state.drillSpec?`<button class="drawer-back" onclick="drillBack()">← Back to ${esc(state.drillSpec.title||'the list')}</button>`:''}<div class="modal-title">${esc(o.name)}</div><div style="font-size:12px;color:var(--text-3);margin-top:3px;">${clientLink(o.client)}</div></div>
       <div class="close-x" onclick="closeDrawer()">${ICONS.x}</div>
     </div>
     <div class="modal-body">
-      <div style="display:flex;gap:8px;margin-bottom:18px;">${stagePill(o.stage)}<span class="pill pill-neutral">${esc(o.sector||'—')}</span><span class="pill pill-neutral">${esc(o.serviceLine||'—')}</span></div>
+      <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${stagePill(o.stage)}<span class="pill pill-neutral drill" onclick="drill(${esc(JSON.stringify({title:(o.sector||'Other')+' proposals in '+oppYear(o), sector:o.sector||'Other', year:oppYear(o)}))})">${esc(o.sector||'—')}</span>${o.serviceLine?`<span class="pill pill-neutral drill" onclick="drill(${esc(JSON.stringify({title:o.serviceLine+' proposals in '+oppYear(o), serviceLine:o.serviceLine, year:oppYear(o)}))})">${esc(o.serviceLine)}</span>`:'<span class="pill pill-neutral">—</span>'}</div>
       <div class="grid-3" style="margin-bottom:18px;">
         <div class="kpi-card" style="padding:12px;"><div class="kpi-label" style="margin-bottom:4px;">Value</div><div style="font-family:var(--font-mono);font-size:16px;color:var(--parchment)">${fmtOppValue(o)}</div></div>
         <div class="kpi-card" style="padding:12px;"><div class="kpi-label" style="margin-bottom:4px;">Potential</div><div style="font-family:var(--font-mono);font-size:16px;color:var(--parchment)">${nearestProbLevel(o.probability||0)}</div></div>
         <div class="kpi-card" style="padding:12px;"><div class="kpi-label" style="margin-bottom:4px;">Weighted</div><div style="font-family:var(--font-mono);font-size:16px;color:var(--parchment)">${fmtMoney((o.value||0)*((o.probability||0)/100))}</div></div>
       </div>
-      <div class="field"><label>Owner</label><div style="font-size:13px;">${o.owner?`<span class="avatar" style="margin-right:8px;">${initials(o.owner)}</span>${esc(o.owner)}`:'Unassigned'}</div></div>
+      <div class="field"><label>Owner</label><div style="font-size:13px;">${o.owner?`<span class="avatar" style="margin-right:8px;">${initials(o.owner)}</span>${ownerLink(o.owner)}`:'Unassigned'}</div></div>
       <div class="field-row">
         <div class="field"><label>Created</label><div style="font-size:13px;">${fmtDate(o.createdDate)}</div></div>
         <div class="field"><label>Expected Close</label><div style="font-size:13px;">${riskDate(o.expectedCloseDate,o.stage)}</div></div>
@@ -387,6 +389,13 @@ function openOppDrawer(id){
           <span class="activity-dot" style="background:${outcomeColor(p.outcome)}"></span>
           <div><div class="activity-text"><b>${esc(p.title)}</b></div><div class="activity-time">${esc(p.outcome)} · ${fmtDate(p.submittedDate)}</div></div>
         </div>`).join('') : `<div style="font-size:12px;color:var(--text-3);">No proposals logged against this opportunity yet.</div>`}
+      <div class="hairline"></div>
+      <div class="field-head" style="margin-bottom:10px;"><label style="margin-bottom:0;">Discussed in BD meetings (${meetings.length})</label></div>
+      <div class="drawer-meetings">${meetings.length ? meetings.map(m=>`
+        <div class="activity-item" onclick="closeDrawer();openMeetingFromDrawer('${m.id}')">
+          <span class="activity-dot" style="background:var(--amber)"></span>
+          <div><div class="activity-text"><b>${esc(meetingTitle(m))}</b></div><div class="activity-time">${fmtDate(m.date)}</div></div>
+        </div>`).join('') : `<div style="font-size:12px;color:var(--text-3);">Not on any BD meeting agenda yet.</div>`}</div>
     </div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="closeDrawer();openProposalModal(null,'${o.id}')">Log Proposal</button>
@@ -394,5 +403,5 @@ function openOppDrawer(id){
     </div>
   </div>`;
 }
-function closeDrawer(){ document.getElementById('modal-root').innerHTML=''; }
+function closeDrawer(){ state.drillSpec = null; document.getElementById('modal-root').innerHTML=''; }
 function outcomeColor(o){ return o==='Won'?'var(--teal)':o==='Lost'?'var(--brick)':'var(--blue)'; }

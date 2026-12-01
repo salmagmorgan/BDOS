@@ -420,3 +420,66 @@ test('Historical Business shows proposals by year, month and sector, and lists a
   expect((await download).suggestedFilename()).toBe('BDOS_2025_by_month_and_sector.xlsx');
   await page.evaluate(() => { state.histView = null; });
 });
+
+test('numbers open the proposals behind them, and a proposal leads back to its list', async ({ page }) => {
+  const errors = trackErrors(page);
+  await signIn(page);
+  await page.evaluate(() => setView('dashboard'));
+  const won = await page.evaluate(() => state.opportunities.filter((o) => oppYear(o) === CURRENT_YEAR() && o.stage === 'Won').length);
+  await page.locator('.kpi-card', { hasText: 'Total Won' }).click();
+  const list = page.locator('.drill-modal');
+  await expect(list.locator('.modal-title')).toHaveText(/^Won in \d{4}$/);
+  await expect(list.locator('tbody tr.row')).toHaveCount(won);
+  // a row opens the proposal, which shows who owns it and links back to the list
+  const first = await list.locator('tbody tr.row').first().locator('td').first().innerText();
+  await list.locator('tbody tr.row').first().click();
+  await expect(page.locator('.drawer .modal-title')).toHaveText(first.trim());
+  await expect(page.locator('.drawer')).toContainText('Discussed in BD meetings');
+  await page.locator('.drawer-back').click();
+  await expect(list.locator('tbody tr.row')).toHaveCount(won);
+  const download = page.waitForEvent('download');
+  await list.getByRole('button', { name: 'Export to Excel' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^BDOS_Won_in_\d{4}\.xlsx$/);
+  await list.locator('.close-x').click();
+
+  // a client name in a proposal opens every proposal for that client
+  const client = await page.evaluate(() => {
+    const o = state.opportunities.find((x) => x.client && state.opportunities.filter((y) => y.client === x.client).length > 1);
+    openOppDrawer(o.id);
+    return { name: o.client, n: drillList({ client: o.client }).length };
+  });
+  await page.locator('.drawer .drill-link', { hasText: client.name }).first().click();
+  await expect(list.locator('tbody tr.row')).toHaveCount(client.n);
+  await list.locator('.close-x').click();
+
+  // chart marks open their lists too
+  await page.evaluate(() => setView('analytics'));
+  const pending = await page.evaluate(() => { const y = analyticsFocusYear(); return state.opportunities.filter((o) => oppYear(o) === y && o.stage === 'Submitted').length; });
+  await page.locator('[data-drill]', { hasText: 'Pending' }).first().click();
+  await expect(list.locator('tbody tr.row')).toHaveCount(pending);
+  await list.locator('.close-x').click();
+  expect(errors).toEqual([]);
+});
+
+test('each page has its own address, and Back returns to the previous page', async ({ page }) => {
+  await signIn(page);
+  await page.evaluate(() => setView('dashboard'));
+  await expect(page).toHaveURL(/#\/dashboard$/);
+  await page.locator('.nav-item', { hasText: 'Opportunity Pipeline' }).click();
+  await expect(page).toHaveURL(/#\/pipeline$/);
+  await page.evaluate(() => setView('historical'));
+  await page.getByText('2025', { exact: true }).click();
+  await expect(page).toHaveURL(/#\/historical\/2025$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/historical\/\d{4}$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/pipeline$/);
+  await expect(page.locator('.topbar')).toContainText('Opportunity Pipeline');
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/dashboard$/);
+  // a link opens the page it names
+  await page.goto('/#/historical/2025');
+  await expect(page.locator('#view-root .chip.active', { hasText: '2025' })).toBeVisible();
+  await page.goto('/#/historical/compare');
+  await expect(page.locator('#view-root')).toContainText('Change in won value');
+});
