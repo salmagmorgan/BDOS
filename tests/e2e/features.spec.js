@@ -483,3 +483,17 @@ test('each page has its own address, and Back returns to the previous page', asy
   await page.goto('/#/historical/compare');
   await expect(page.locator('#view-root')).toContainText('Change in won value');
 });
+
+test('on a phone, tapping Won opens every won proposal', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await signIn(page);
+  const won = await page.evaluate(() => state.opportunities.filter((o) => oppYear(o) === CURRENT_YEAR() && o.stage === 'Won').length);
+  for (const target of [page.locator('.hero-stat', { hasText: 'Won in' }), page.locator('.kpi-card', { hasText: 'Total Won' })]) {
+    await target.tap();
+    await expect(page.locator('.drill-modal tbody tr.row')).toHaveCount(won);
+    await expect(page.locator('#chart-tip')).toHaveCSS('opacity', '0');
+    await page.locator('.drill-modal .close-x').tap();
+  }
+  await context.close();
+});

@@ -10,7 +10,7 @@
   window.hideChartTip = hide;
   document.addEventListener('mousemove', e=>{ const el = e.target.closest && e.target.closest('[data-tip]'); if(el) show(el,e.clientX,e.clientY); else if(cur) hide(); });
   document.addEventListener('mouseleave', hide);
-  document.addEventListener('touchstart', e=>{ const t=e.touches[0], el=document.elementFromPoint(t.clientX,t.clientY), d=el&&el.closest&&el.closest('[data-tip]'); if(d) show(d,t.clientX,t.clientY); else hide(); }, {passive:true});
+  document.addEventListener('touchstart', e=>{ const t=e.touches[0], el=document.elementFromPoint(t.clientX,t.clientY), d=el&&el.closest&&el.closest('[data-tip]'); if(d && !(el.closest('[data-drill], .drill'))) show(d,t.clientX,t.clientY); else hide(); }, {passive:true});
   window.addEventListener('scroll', hide, true);
 })();
 
