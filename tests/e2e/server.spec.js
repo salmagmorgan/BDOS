@@ -1,5 +1,7 @@
 // The app running on the BDOS server: accounts, roles, shared data, merging and sync.
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+const SEED_COUNT = JSON.parse(fs.readFileSync(new URL('../../seed/opportunities.json', import.meta.url))).length;
 import { VIEWS, OWNER, SETUP_PASSWORD, trackErrors, signIn, signInAs, settled, serverValue } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
@@ -37,9 +39,9 @@ test('an owner sets up their account with the setup password, and the workspace 
   await expect(page.locator('#sync-text')).toHaveText('Synced to team workspace');
   await expect(page.locator('.user-chip')).toContainText('Olivia Owner');
   await expect(page.locator('.user-chip')).toContainText('Owner');
-  expect(await page.evaluate(() => state.opportunities.length)).toBe(571);
+  expect(await page.evaluate(() => state.opportunities.length)).toBe(SEED_COUNT);
   await settled(page);
-  expect((await serverValue(request, context, 'bdos:opportunities')).length).toBe(571);
+  expect((await serverValue(request, context, 'bdos:opportunities')).length).toBe(SEED_COUNT);
   expect(errors).toEqual([]);
 });
 
@@ -145,7 +147,7 @@ test('two editors saving at the same time keep both changes, and each sees the o
   const stored = await serverValue(request, ca, 'bdos:opportunities');
   expect(stored.find((o) => o.id === id1).notes).toBe('edited by Alice');
   expect(stored.find((o) => o.id === id2).notes).toBe('edited by Bassem');
-  expect(stored.length).toBe(572);
+  expect(stored.length).toBe(SEED_COUNT + 1);
   const activity = (await serverValue(request, ca, 'bdos:activity')).map((x) => x.text);
   expect(activity).toEqual(expect.arrayContaining(['Alice edit', 'Bassem edit']));
 

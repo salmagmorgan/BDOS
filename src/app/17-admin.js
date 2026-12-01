@@ -57,18 +57,15 @@ function renderDataManagement(){
   <div class="kpi-row" style="grid-template-columns:repeat(3,1fr);margin-bottom:22px;">
     ${counts.map(c=>`<div class="kpi-card"><div class="kpi-label">${esc(c.label)}</div><div class="kpi-value">${c.n}</div></div>`).join('')}
   </div>
-  <div class="panel" style="max-width:640px;">
-    <div class="panel-head"><div><div class="panel-title">Import Year Data</div><div class="panel-title-sm">Upload an Excel file of opportunities for a given year — they'll be added to the pipeline, proposal library, and every dashboard/analytics view for that year</div></div></div>
-    <div class="field-row">
-      <div class="field"><label>Year</label><input type="number" id="import-year" value="${CURRENT_YEAR()}" placeholder="e.g. 2025"></div>
-      <div class="field"><label>Excel File (.xlsx)</label><input type="file" id="import-file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>
+  <div class="panel">
+    <div class="panel-head"><div><div class="panel-title">Update from the proposal tracker</div><div class="panel-title-sm">Bring a year in line with the TBC proposal tracker (Proposal_Tracking.xlsx)</div></div></div>
+    <div class="field-row" style="max-width:720px;">
+      <div class="field" style="flex:0 0 140px;"><label for="import-year">Year</label><input type="number" id="import-year" value="${state.trackerYear||CURRENT_YEAR()}" placeholder="e.g. 2026"></div>
+      <div class="field"><label for="import-file">Tracker file (.xlsx)</label><input type="file" id="import-file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>
     </div>
-    <button class="btn btn-primary btn-sm" onclick="importYearExcel()">${ICONS.plus} Import</button>
-    <div id="import-results" style="${state.lastImportMessage?'display:block;':'display:none;'}margin-top:12px;font-size:12.5px;">${state.lastImportMessage||''}</div>
-    <div class="hairline"></div>
-    <div class="section-note" style="margin-bottom:0;">
-      Recognized column headers (case-insensitive, other names are also matched loosely): <b>Proposal Name</b> (or Opportunity/Name), <b>Client</b>, <b>Sector</b> (or Category/Industry), <b>Department</b> (or Service Line — Consulting / Pulse / Cross-Practice), <b>Status</b> (Commissioned/Won, Lost, or blank for Submitted), <b>Value EGP</b> (or Value $), <b>Responsible Person</b> (or Owner), and <b>Month</b>. If your workbook has separate sheets named "Consulting" and "Pulse," the department is inferred from the sheet name automatically.
-    </div>
+    <button class="btn btn-primary btn-sm" onclick="previewTrackerUpdate()">Preview changes</button>
+    <div id="import-results" style="margin-top:14px;">${state.trackerPlan ? trackerPlanHTML(state.trackerPlan) : (state.lastImportMessage||'')}</div>
+    <div class="section-note" style="margin:12px 0 0 0;">Reads the year's sheets (for example <b>2026 Consulting</b> and <b>2026 Pulse</b>). Each row is matched to the proposal already in BDOS by name, client and month. Only what the tracker records is updated: status, fees, department and splits, owner, client, industry, country, contract status and month. Notes, fee phasing, attachments, and links from meetings and initiatives stay. Nothing changes until you press Apply.</div>
   </div>
   <div class="panel" style="padding:0;">
     <div class="panel-head" style="padding:20px 20px 0 20px;"><div><div class="panel-title">Report Library</div><div class="panel-title-sm">Every report generated from Reports Center, in one place</div></div>
@@ -96,90 +93,78 @@ function renderDataManagement(){
     <div class="section-note" style="margin-top:12px;margin-bottom:0;">Useful as a backup, or to hand off data before a migration. This does not delete or change anything in the workspace.</div>
   </div>`;
 }
-async function importYearExcel(){
-  const resultsEl = document.getElementById('import-results');
+/* ---------- update a year from the proposal tracker ---------- */
+async function previewTrackerUpdate(){
+  const out = document.getElementById('import-results');
   const year = Number(document.getElementById('import-year').value);
   const file = document.getElementById('import-file').files[0];
-  resultsEl.style.display = 'block';
-  if(!year || year < 2000 || year > 2100){ resultsEl.innerHTML = `<span style="color:var(--brick)">Enter a valid year.</span>`; return; }
-  if(!file){ resultsEl.innerHTML = `<span style="color:var(--brick)">Choose an Excel file first.</span>`; return; }
-  if(typeof XLSX === 'undefined'){ resultsEl.innerHTML = `<span style="color:var(--brick)">The Excel reader didn't load — check your internet connection and try again.</span>`; return; }
-  resultsEl.innerHTML = 'Reading file…';
+  state.trackerPlan = null;
+  if(!year || year < 2000 || year > 2100){ out.innerHTML = `<span style="color:var(--brick)">Enter a valid year.</span>`; return; }
+  if(!file){ out.innerHTML = `<span style="color:var(--brick)">Choose the tracker file first.</span>`; return; }
+  out.innerHTML = 'Reading the file…';
   try{
-    const buf = await file.arrayBuffer();
-    const wb = XLSX.read(buf, {type:'array'});
-    const MONTHS = {january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12,
-      jan:1,feb:2,mar:3,apr:4,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
-    let totalRows = 0, skipped = 0;
-    const newOpps = [];
-    const newProps = [];
-    wb.SheetNames.forEach(sheetName=>{
-      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], {defval:''});
-      const sheetDept = /pulse/i.test(sheetName) && /consult/i.test(sheetName) ? 'Cross-Practice' : /pulse/i.test(sheetName) ? 'Pulse' : /consult/i.test(sheetName) ? 'Consulting' : null;
-      rows.forEach(row=>{
-        totalRows++;
-        const norm = {};
-        Object.keys(row).forEach(k=>{ norm[String(k).trim().toLowerCase()] = row[k]; });
-        const getField = (...names)=>{
-          for(const n of names){ if(norm[n]!==undefined && String(norm[n]).trim()!=='') return norm[n]; }
-          for(const key of Object.keys(norm)){
-            for(const n of names){ if(key.includes(n) && String(norm[key]).trim()!=='') return norm[key]; }
-          }
-          return '';
-        };
-        const name = String(getField('proposal name','opportunity','name','project')).trim();
-        if(!name){ skipped++; return; }
-        const client = String(getField('client','company')).trim();
-        const sector = String(getField('sector','category','industry')).trim() || 'Other';
-        let dept = String(getField('department','service line','serviceline')).trim();
-        if(!dept) dept = sheetDept || 'Consulting';
-        else if(/pulse/i.test(dept) && /consult/i.test(dept)) dept = 'Cross-Practice';
-        else if(/pulse/i.test(dept)) dept = 'Pulse';
-        else if(/cross/i.test(dept)) dept = 'Cross-Practice';
-        else if(/consult/i.test(dept)) dept = 'Consulting';
-        else dept = sheetDept || 'Consulting';
-        const statusRaw = String(getField('status','stage','outcome')).trim().toLowerCase();
-        let stage = 'Submitted';
-        if(/won|commission/.test(statusRaw)) stage='Won';
-        else if(/lost/.test(statusRaw)) stage='Lost';
-        let value = Number(String(getField('value egp','egp value','value')).replace(/[^0-9.-]/g,''))||0;
-        if(!value){ value = Number(String(getField('value $','value usd','usd value')).replace(/[^0-9.-]/g,''))||0; }
-        const owner = String(getField('responsible person','owner','lead','responsible')).trim();
-        const monthRaw = String(getField('month','date')).trim().toLowerCase();
-        let mm = '01';
-        if(MONTHS[monthRaw]) mm = String(MONTHS[monthRaw]).padStart(2,'0');
-        else { const mNum = parseInt(monthRaw,10); if(mNum>=1 && mNum<=12) mm = String(mNum).padStart(2,'0'); }
-        const dateStr = `${year}-${mm}-01`;
-        const oppId = uid('opp');
-        newOpps.push({
-          id: oppId, name, client, sector, serviceLine: dept, stage, value, valueUSD:0, executionFees:0,
-          country:'EGY', contractStatus:'', probability: stage==='Won'?100:stage==='Lost'?0:STAGE_PROB['Submitted'],
-          owner, createdDate: dateStr, expectedCloseDate: dateStr, notes: `Imported from ${esc(file.name)} (sheet: ${esc(sheetName)}).`
-        });
-        newProps.push({
-          id: uid('prop'), opportunityId: oppId, title: name, client, sector, serviceLine: dept,
-          outcome: stage, submittedDate: dateStr, team: owner, tags: [dept].filter(Boolean),
-          summary: '', winLossReason: '', link: ''
-        });
-      });
-    });
-    if(!newOpps.length){
-      resultsEl.innerHTML = `<span style="color:var(--brick)">No usable rows found — make sure a column like "Proposal Name" or "Opportunity" has a value in each row.</span>`;
-      return;
-    }
-    state.opportunities = state.opportunities.concat(newOpps);
-    state.proposals = state.proposals.concat(newProps);
-    await saveKey('bdos:opportunities', state.opportunities);
-    await saveKey('bdos:proposals', state.proposals);
-    logActivity('create', `Imported <b>${newOpps.length}</b> opportunities for <b>${year}</b> from ${esc(file.name)}`);
-    state.lastImportMessage = `<span style="color:var(--teal)">Imported ${newOpps.length} of ${totalRows} rows into ${year}.</span>${skipped?` ${skipped} row${skipped===1?'':'s'} skipped (no name found).`:''}`;
-    resultsEl.innerHTML = state.lastImportMessage;
-    document.getElementById('import-file').value = '';
-    render();
-    showToast(`Imported ${newOpps.length} records for ${year}`);
+    const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
+    const T = window.bdosTracker;
+    const names = T.trackerSheets(wb.SheetNames, year);
+    if(!names.length){ out.innerHTML = `<span style="color:var(--brick)">No sheets for ${year} in this file. Expected names like “${year} Consulting” and “${year} Pulse”; found: ${wb.SheetNames.map(esc).join(', ')}.</span>`; return; }
+    const sheets = Object.fromEntries(names.map(n=>[n, XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:''})]));
+    const {records, skipped} = T.parseTracker(sheets, year, {teamNames: state.team.map(t=>t.name), otherNames: state.opportunities.map(o=>o.owner)});
+    if(!records.length){ out.innerHTML = `<span style="color:var(--brick)">The ${names.map(esc).join(' and ')} sheet${names.length>1?'s have':' has'} no proposal rows.</span>`; return; }
+    const plan = T.planTrackerSync(state.opportunities, records, year);
+    state.trackerPlan = Object.assign(plan, {year, file:file.name, sheets:names, rows:records.length, skipped});
+    state.trackerYear = year;
+    out.innerHTML = trackerPlanHTML(state.trackerPlan);
   }catch(e){
-    resultsEl.innerHTML = `<span style="color:var(--brick)">Couldn't read that file: ${esc(e.message||'unknown error')}</span>`;
+    console.error(e);
+    out.innerHTML = `<span style="color:var(--brick)">Couldn't read that file: ${esc(e.message||'unknown error')}</span>`;
   }
+}
+function trackerPlanHTML(plan){
+  const fv = (f, v) => f==='stage' ? stageLabel(v) : undoVal(f, v);
+  const label = f => ({stage:'Status', owner:'Owner', serviceLine:'Department', consultingSplitValue:'Consulting share', pulseSplitValue:'Pulse share', createdDate:'Month', expectedCloseDate:'Expected close'})[f] || UNDO_FIELD[f] || f;
+  const changeRows = plan.changes.map(c=>c.fields.filter(f=>f.field!=='expectedCloseDate').map((f,i)=>`<tr>
+    ${i===0?`<td rowspan="${c.fields.filter(x=>x.field!=='expectedCloseDate').length}"><b>${esc(c.opp.name)}</b><div style="color:var(--text-3);font-size:11px;">${esc(c.opp.client||'')}</div></td>`:''}
+    <td>${esc(label(f.field))}</td><td style="color:var(--text-3);">${esc(fv(f.field, f.from))}</td><td><b>${esc(fv(f.field, f.to))}</b></td></tr>`).join('')).join('');
+  const editable = canEdit();
+  return `<div style="font-size:13px;color:var(--text-2);margin-bottom:10px;">
+      <b style="color:var(--text-1);">${esc(plan.file)}</b> · ${plan.sheets.map(esc).join(' + ')} · ${plan.rows} rows for ${plan.year}
+    </div>
+    <div class="kpi-row" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px;">
+      <div class="kpi-card"><div class="kpi-label">Already up to date</div><div class="kpi-value">${plan.unchanged}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Will be updated</div><div class="kpi-value">${plan.changes.length}</div></div>
+      <div class="kpi-card"><div class="kpi-label">New proposals</div><div class="kpi-value">${plan.adds.length}</div></div>
+      <div class="kpi-card"><div class="kpi-label">In BDOS, not in the tracker</div><div class="kpi-value">${plan.missing.length}</div></div>
+    </div>
+    ${plan.skipped.length?`<div class="section-note" style="margin:0 0 10px 0;">${plan.skipped.length} row${plan.skipped.length===1?'':'s'} had no month and were dated January: ${plan.skipped.map(s=>esc(s.name)).join(', ')}.</div>`:''}
+    ${plan.changes.length?`<div style="font-weight:600;margin:6px 0;">Changes</div><div style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:10px;"><table><thead><tr><th>Proposal</th><th>Field</th><th>In BDOS now</th><th>From the tracker</th></tr></thead><tbody>${changeRows}</tbody></table></div>`:''}
+    ${plan.adds.length?`<div style="font-weight:600;margin:14px 0 6px;">New proposals</div><div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;"><table><thead><tr><th>Proposal</th><th>Client</th><th>Month</th><th>Fee</th><th>Status</th><th>Owner</th></tr></thead><tbody>
+      ${plan.adds.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.client||'—')}</td><td>${esc(monthLabel(r.createdDate))}</td><td style="font-family:var(--font-mono);">${r.value?fmtMoney(r.value):r.valueUSD?'$'+Math.round(r.valueUSD).toLocaleString('en-US'):'—'}</td><td>${esc(stageLabel(r.stage))}</td><td>${esc(r.owner||'—')}</td></tr>`).join('')}
+    </tbody></table></div>`:''}
+    ${plan.missing.length?`<div style="font-weight:600;margin:14px 0 6px;">In BDOS for ${plan.year} but not in the tracker</div>
+      <div class="section-note" style="margin:0 0 6px 0;">These may have been added in BDOS after the tracker was saved. They are kept unless you tick the box.</div>
+      <div style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:13px;">${plan.missing.map(o=>`<div>${esc(o.name)} <span style="color:var(--text-3);">— ${esc(o.client||'')} · ${esc(stageLabel(o.stage))}</span></div>`).join('')}</div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--text-1);"><input type="checkbox" id="tracker-remove-missing"> Remove these ${plan.missing.length} from BDOS</label>`:''}
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      ${editable && (plan.changes.length || plan.adds.length || plan.missing.length) ? `<button class="btn btn-primary btn-sm" onclick="applyTrackerUpdate()">Apply ${plan.changes.length+plan.adds.length} change${plan.changes.length+plan.adds.length===1?'':'s'}</button>` : ''}
+      ${!plan.changes.length && !plan.adds.length && !plan.missing.length ? `<span style="color:var(--teal);font-size:13px;">BDOS already matches the tracker for ${plan.year}.</span>` : ''}
+      <button class="btn btn-ghost btn-sm" onclick="state.trackerPlan=null; render();">Cancel</button>
+    </div>`;
+}
+async function applyTrackerUpdate(){
+  const plan = state.trackerPlan; if(!plan) return;
+  const removeMissing = !!(document.getElementById('tracker-remove-missing')||{}).checked;
+  if(removeMissing && !confirm(`Remove ${plan.missing.length} proposal${plan.missing.length===1?'':'s'} for ${plan.year} that are not in the tracker? Their notes and attachments go too.`)) return;
+  const res = window.bdosTracker.applyTrackerSync({opportunities: state.opportunities, proposals: state.proposals}, plan, {removeMissing, newId: uid, sourceName: plan.file});
+  state.opportunities = res.opportunities;
+  state.proposals = res.proposals;
+  await saveKey('bdos:opportunities', state.opportunities);
+  await saveKey('bdos:proposals', state.proposals);
+  const parts = [`${plan.changes.length} updated`, `${plan.adds.length} added`].concat(res.removed ? [`${res.removed} removed`] : []);
+  logActivity('update', `<b>${plan.year}</b> brought in line with the proposal tracker (${esc(plan.file)}): ${parts.join(', ')}`);
+  state.trackerPlan = null;
+  state.lastImportMessage = `<span style="color:var(--teal)">${plan.year} now matches ${esc(plan.file)}: ${parts.join(', ')}.</span>`;
+  render();
+  showToast(`${plan.year} updated from the tracker: ${parts.join(', ')}`);
 }
 function exportAllData(){
   const payload = {

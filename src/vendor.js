@@ -10,11 +10,13 @@ import opportunities from '../seed/opportunities.json';
 import proposals from '../seed/proposals.json';
 import team from '../seed/team.json';
 import { merge3 } from './lib/merge.js';
+import * as tracker from './lib/tracker.js';
 
 Object.assign(window, { XLSX, JSZip, PptxGenJS, Chart });
 window.BDOS_ASSETS = { heroLogo };
 window.BDOS_SEED = { opportunities, proposals, team };
 window.bdosMerge3 = merge3;
+window.bdosTracker = tracker;
 
 // PDF reading (reference reports) is loaded only when someone attaches a PDF.
 window.bdosLoadPdfJs = async () => {

@@ -8217,7 +8217,7 @@
   "client": "Men's Club",
   "sector": "Retail & Consumer",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-06-01",
   "team": "Mostafa Serag",
   "tags": [
@@ -8234,7 +8234,7 @@
   "client": "Bakhoum & Partners",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-06-01",
   "team": "Mostafa Serag",
   "tags": [
@@ -8489,7 +8489,7 @@
   "client": "TMG",
   "sector": "Real Estate",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-07-01",
   "team": "Youssef Ottuzbir",
   "tags": [
@@ -8506,7 +8506,7 @@
   "client": "TMG",
   "sector": "Real Estate",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-07-01",
   "team": "Noran Azzam",
   "tags": [
@@ -8625,7 +8625,7 @@
   "client": "Gharably Group",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-08-01",
   "team": "Youssef Ottuzbir",
   "tags": [
@@ -8710,7 +8710,7 @@
   "client": "Frontline Consulting",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Mostafa Serag",
   "tags": [
@@ -8727,7 +8727,7 @@
   "client": "Kotn",
   "sector": "FMCG",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Mostafa Serag",
   "tags": [
@@ -8744,7 +8744,7 @@
   "client": "Elawaly",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Noran Azzam",
   "tags": [
@@ -8761,7 +8761,7 @@
   "client": "RED",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Mostafa Serag",
   "tags": [
@@ -8778,7 +8778,7 @@
   "client": "Misr Italia",
   "sector": "Real Estate",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Youssef Ottuzbir",
   "tags": [
@@ -8795,7 +8795,7 @@
   "client": "TMG",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Mostafa Serag",
   "tags": [
@@ -8812,7 +8812,7 @@
   "client": "Egygab",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Youssef Ottuzbir",
   "tags": [
@@ -8829,7 +8829,7 @@
   "client": "Sky Healthy food",
   "sector": "FMCG",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Youssef Ottuzbir",
   "tags": [
@@ -8846,7 +8846,7 @@
   "client": "IGI Developments",
   "sector": "Real Estate",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Mostafa Serag",
   "tags": [
@@ -8880,7 +8880,7 @@
   "client": "EAST",
   "sector": "Industrial & Energy",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Youssef Ottuzbir",
   "tags": [
@@ -8897,7 +8897,7 @@
   "client": "TCV",
   "sector": "Financial Services",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-09-01",
   "team": "Youssef Ottuzbir",
   "tags": [
@@ -8914,7 +8914,7 @@
   "client": "TBK",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Won",
+  "outcome": "Lost",
   "submittedDate": "2026-10-01",
   "team": "Youssef Ottuzbir",
   "tags": [
@@ -8931,7 +8931,7 @@
   "client": "Forefront Consulting",
   "sector": "Retail & Consumer",
   "serviceLine": "Consulting",
-  "outcome": "Submitted",
+  "outcome": "Won",
   "submittedDate": "2026-10-01",
   "team": "May Walid",
   "tags": [
@@ -8948,7 +8948,7 @@
   "client": "MAF",
   "sector": "Real Estate",
   "serviceLine": "Cross-Practice",
-  "outcome": "Submitted",
+  "outcome": "Lost",
   "submittedDate": "2026-10-01",
   "team": "Mostafa Serag",
   "tags": [
@@ -9699,6 +9699,312 @@
   "outcome": "Submitted",
   "submittedDate": "2026-09-01",
   "team": "Roshan Hassan",
+  "tags": [
+   "Pulse"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_153",
+  "opportunityId": "opp_2026_153",
+  "title": "CIB Proposal for Park street",
+  "client": "CIB",
+  "sector": "Financial Services",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Won",
+  "submittedDate": "2026-10-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_154",
+  "opportunityId": "opp_2026_154",
+  "title": "Holcim BH and NPS",
+  "client": "Holcim",
+  "sector": "Industrial & Energy",
+  "serviceLine": "Consulting",
+  "outcome": "Submitted",
+  "submittedDate": "2026-10-01",
+  "team": "Mostafa Serag",
+  "tags": [
+   "Consulting"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_155",
+  "opportunityId": "opp_2026_155",
+  "title": "Mada Medical City Market Understanding and Strategic direction",
+  "client": "ECG",
+  "sector": "Healthcare",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-10-01",
+  "team": "Mostafa Serag",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_156",
+  "opportunityId": "opp_2026_156",
+  "title": "East Cairo Market Understanding",
+  "client": "Scope Developments",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Lost",
+  "submittedDate": "2026-10-01",
+  "team": "Mostafa Serag",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_157",
+  "opportunityId": "opp_2026_157",
+  "title": "Construction Cost Benchmarking & Delivery Quality Satisfaction Tracker",
+  "client": "ORA",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-10-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_158",
+  "opportunityId": "opp_2026_158",
+  "title": "Dar wa Emaar Proposal",
+  "client": "Dar wa Emaar",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_159",
+  "opportunityId": "opp_2026_159",
+  "title": "Rema Corporate strategy",
+  "client": "Rema Plastics",
+  "sector": "FMCG",
+  "serviceLine": "Consulting",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Consulting"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_160",
+  "opportunityId": "opp_2026_160",
+  "title": "North Sinai Project",
+  "client": "ECG",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Mostafa Serag",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_161",
+  "opportunityId": "opp_2026_161",
+  "title": "Gouna Buyers profiling",
+  "client": "Orascom",
+  "sector": "Real Estate",
+  "serviceLine": "Consulting",
+  "outcome": "Lost",
+  "submittedDate": "2026-11-01",
+  "team": "Mostafa Serag",
+  "tags": [
+   "Consulting"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_162",
+  "opportunityId": "opp_2026_162",
+  "title": "Geyushi Group Corporate and Commercial Strategy",
+  "client": "Geyushi Group",
+  "sector": "Industrial & Energy",
+  "serviceLine": "Consulting",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Consulting"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_163",
+  "opportunityId": "opp_2026_163",
+  "title": "Qatari Diar Brand Health Tracker 2027",
+  "client": "Qatari Diar",
+  "sector": "Real Estate",
+  "serviceLine": "Consulting",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Mostafa Serag",
+  "tags": [
+   "Consulting"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_164",
+  "opportunityId": "opp_2026_164",
+  "title": "Madinah Market understanding with strategic direction",
+  "client": "Dar wa Emaar",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_165",
+  "opportunityId": "opp_2026_165",
+  "title": "Enar commercial project strategy",
+  "client": "Alhabib Mohamed",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_166",
+  "opportunityId": "opp_2026_166",
+  "title": "ElGouna Demand Analysis ELA Profiling",
+  "client": "ElGouna",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_167",
+  "opportunityId": "opp_2026_167",
+  "title": "MV Demand Analysis",
+  "client": "Mountain View",
+  "sector": "Real Estate",
+  "serviceLine": "Consulting",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Consulting"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_168",
+  "opportunityId": "opp_2026_168",
+  "title": "NUCA Corporate strategy and market insights",
+  "client": "NUCA",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Mostafa Serag",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_169",
+  "opportunityId": "opp_2026_169",
+  "title": "Mountain View New Project Commercial Strategy",
+  "client": "Mountain View",
+  "sector": "Real Estate",
+  "serviceLine": "Cross-Practice",
+  "outcome": "Submitted",
+  "submittedDate": "2026-11-01",
+  "team": "Youssef Ottuzbir",
+  "tags": [
+   "Cross-Practice"
+  ],
+  "summary": "",
+  "winLossReason": "",
+  "link": ""
+ },
+ {
+  "id": "prop_2026_170",
+  "opportunityId": "opp_2026_170",
+  "title": "East Cairo Commercial Supply Scanning + Branded",
+  "client": "",
+  "sector": "Real Estate",
+  "serviceLine": "Pulse",
+  "outcome": "Won",
+  "submittedDate": "2026-10-01",
+  "team": "Mostafa Serag",
   "tags": [
    "Pulse"
   ],

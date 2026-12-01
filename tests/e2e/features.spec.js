@@ -300,3 +300,38 @@ test('the app can be installed with its own icon', async ({ page, request }) => 
   expect(r.status()).toBe(200);
   expect(r.headers()['content-type']).toBe('image/png');
 });
+
+test('Data Management updates a year from the proposal tracker: preview first, then apply', async ({ page, request, context }) => {
+  const XLSX = (await import('xlsx')).default || (await import('xlsx'));
+  await signIn(page);
+  const existing = await page.evaluate(() => state.opportunities.find((o) => o.id === 'opp_2026_1'));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+    ['Proposal Name', 'Month', 'Client', 'Category/ Industry', 'Department', 'Value EGP', 'Value $ ', 'Execution Fees', 'Status', 'Country ', 'Contract Status & Formulation', 'Responsible Person', 'Consulting share', 'Pulse Share'],
+    [existing.name, 'January', existing.client, 'Real Estate', 'Pulse & Consulting', existing.value, '', '', 'Commissioned', 'EGY', '', 'Mostafa Serag', existing.consultingSplitValue, existing.pulseSplitValue],
+    ['E2E Tracker Newcomer', 'November', 'Tracker Client', 'Banking', 'Consulting', 990000, '', '', 'Pending', 'EGY', '', 'Hazem', '', ''],
+  ]), '2026 Consulting');
+  const file = { name: 'Proposal_Tracking.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })) };
+
+  await page.evaluate(() => setView('datamgmt'));
+  await page.fill('#import-year', '2026');
+  await page.setInputFiles('#import-file', file);
+  await page.getByRole('button', { name: 'Preview changes' }).click();
+  const results = page.locator('#import-results');
+  await expect(results).toContainText('Will be updated');
+  await expect(results).toContainText(existing.name);
+  await expect(results).toContainText('E2E Tracker Newcomer');
+  // nothing saved yet
+  expect((await serverValue(request, context, 'bdos:opportunities')).find((o) => o.id === 'opp_2026_1').stage).toBe(existing.stage);
+
+  await results.getByRole('button', { name: /^Apply/ }).click();
+  await expect(page.locator('.toast')).toContainText('updated from the tracker');
+  await settled(page);
+  const saved = await serverValue(request, context, 'bdos:opportunities');
+  expect(saved.find((o) => o.id === 'opp_2026_1')).toMatchObject({ stage: 'Won', notes: existing.notes });
+  expect(saved.find((o) => o.name === 'E2E Tracker Newcomer')).toMatchObject({ client: 'Tracker Client', sector: 'Financial Services', owner: 'Hazem Hamdy', stage: 'Submitted', createdDate: '2026-11-01' });
+  expect(saved.filter((o) => String(o.createdDate).startsWith('2026')).length).toBeGreaterThan(150);   // others kept
+  // Put the record back as it was for the tests that follow.
+  await page.evaluate((o) => { const i = state.opportunities.findIndex((x) => x.id === o.id); state.opportunities[i] = o; state.opportunities = state.opportunities.filter((x) => x.name !== 'E2E Tracker Newcomer'); saveKey('bdos:opportunities', state.opportunities); }, existing);
+  await settled(page);
+});

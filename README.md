@@ -31,7 +31,7 @@ If you already have a Vercel project (for example `bdos-tbc`) that was created b
 2. Before the first deploy, open Environment Variables and add `BDOS_SETUP_PASSWORD` (at least 10 characters; give it only to the owners). Add `ANTHROPIC_API_KEY` if you want AI answers in Copilot. Then deploy. The first deploy will show "BDOS is not configured yet" until the database is connected. That is expected.
 3. Open the project's Storage tab, choose Create Database, pick Neon (Serverless Postgres), and connect it to the project. For environments, tick Production only. Vercel then sets `DATABASE_URL` for you.
 4. Redeploy (Deployments, the latest one, Redeploy) so the function picks up `DATABASE_URL`.
-5. Open the site. Mostafa or Youssef enters their work email and any password; BDOS sees they are an owner and asks for the setup password, their name and their own new password. The first sign-in sets up the workspace from the tracker data in `seed/` (571 opportunities from 2024 to 2026). After that the seed is never used again, so nothing anyone enters is overwritten.
+5. Open the site. Mostafa or Youssef enters their work email and any password; BDOS sees they are an owner and asks for the setup password, their name and their own new password. The first sign-in sets up the workspace from the tracker data in `seed/` (589 proposals from 2024 to 2026, with 2026 as in the tracker of 1 December 2026). After that the seed is never used again, so nothing anyone enters is overwritten.
 6. The owner opens Administration, then Team Access, and adds everyone else.
 
 The tables are created automatically on first use. There is nothing to run against the database.

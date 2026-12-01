@@ -231,7 +231,7 @@ const EDIT_ACTIONS = ['openTargetModal','saveTarget','confirmAdvanceYear','advan
   'openFeesModal','saveFees','openProposalModal','saveProposal','deleteProposal',
   'assignOwner','openPrepItemModal','savePrepItem','deletePrepItem','openSubmitAttachModal','confirmSubmitWithAttachments','attachFilesToProposal','saveAttachments','markSubmitted',
   'openTeamModal','saveTeam','deleteTeam','openContactModal','saveContact','deleteContact','openInitiativeModal','saveInitiative','deleteInitiative','addInitiativeNote','deleteInitiativeNote','setStepStatus','toggleMilestone','openNewMeetingModal','createMeeting','setMeetingField','setMeetingItem','addMeetingStep','setMeetingStep','removeMeetingStep','removeMeetingItem','openAddMeetingItemModal','addMeetingItem','deleteMeeting',
-  'openNewReportModal','createReport','deleteReport','saveHighPotentialThreshold','importYearExcel','applyPlannedTarget','openStartYearModal','startNewYear','openPhasingModal','savePhasing','clearPhasing','openCustomBuilder','cbGenerate','crRefresh','openUndoModal','confirmUndo'];
+  'openNewReportModal','createReport','deleteReport','saveHighPotentialThreshold','applyTrackerUpdate','applyPlannedTarget','openStartYearModal','startNewYear','openPhasingModal','savePhasing','clearPhasing','openCustomBuilder','cbGenerate','crRefresh','openUndoModal','confirmUndo'];
 const SILENT_EDIT_ACTIONS = ['saveReportEdits','saveAOPEdits','saveSnapshotEdits'];   // called as a step of "Export", so no pop-up
 function installViewerGuards(){
   EDIT_ACTIONS.forEach(n=>{
@@ -255,7 +255,7 @@ function applyViewerLock(){
   if(state.view==='forecast') hide('[onclick*="applyPlannedTarget"]');
   if(state.view==='customPreview') hide('[onclick*="openCustomBuilder"],[onclick*="crRefresh"]');
   if(state.view==='settings'){ root.querySelectorAll('input').forEach(el=>{ el.disabled = true; }); hide('[onclick*="saveHighPotentialThreshold"]'); }
-  if(state.view==='datamgmt'){ root.querySelectorAll('#import-year,#import-file').forEach(el=>{ el.disabled = true; }); hide('[onclick*="importYearExcel"]'); }
+  if(state.view==='datamgmt'){ root.querySelectorAll('#import-year,#import-file').forEach(el=>{ el.disabled = true; }); hide('[onclick*="applyTrackerUpdate"]'); }
 }
 function showToast(msg){
   const root=document.getElementById('toast-root');
