@@ -5,18 +5,18 @@
   "type": "module",
   "description": "BDOS: Business Development Excellence Operating System (The Board Consulting)",
   "engines": {
-    "node": ">=20.11"
+    "node": ">=22.9"
   },
   "scripts": {
     "dev": "vite",
-    "dev:server": "node server/index.js",
     "build": "vite build",
-    "start": "node server/index.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "npm test && npm run build && npm run test:e2e"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
     "chart.js": "^4.6.2",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^4.10.38",
