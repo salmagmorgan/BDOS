@@ -1,6 +1,6 @@
 /* ===================== UNDO (Audit Trail) ===================== */
 // Every logged change records exactly what it did to the data (added / removed / edited records), so it can be reversed later.
-const UNDO_LISTS = ['opportunities','proposals','team','contacts','initiatives','prepItems','manualInputs','reports'];
+const UNDO_LISTS = ['opportunities','proposals','team','contacts','initiatives','meetings','prepItems','manualInputs','reports'];
 const UNDO_MAPS = ['yearTargets','yearActuals'];
 const UNDO_SCALARS = ['highPotentialThreshold'];
 const UNDO_KEEP = 150, UNDO_MAX_BYTES = 40000;
@@ -41,6 +41,7 @@ function undoDiff(prev, cur){
   return any ? out : null;
 }
 function logActivity(type, text){
+  if(!canEdit()) return;   // viewers can't change anything, so there is nothing to log (and the server would refuse the write)
   const entry = {id:uid('act'), ts:Date.now(), type, text, user:state.currentUser||''};
   try{
     const cur = undoTake();
@@ -53,8 +54,8 @@ function logActivity(type, text){
   state.activity = state.activity.slice(0,1000);
   saveKey('bdos:activity', state.activity);
 }
-const UNDO_KEYMAP = {opportunities:'bdos:opportunities', proposals:'bdos:proposals', team:'bdos:team', contacts:'bdos:contacts', initiatives:'bdos:initiatives', prepItems:'bdos:prepItems', manualInputs:'bdos:manualInputs', reports:'bdos:reports', yearTargets:'bdos:yearTargets', yearActuals:'bdos:yearActuals', highPotentialThreshold:'bdos:highPotentialThreshold'};
-const UNDO_AREA = {opportunities:'Pipeline', proposals:'Proposal Library', team:'Team', contacts:'Contacts', initiatives:'BD Initiatives', prepItems:'In preparation', manualInputs:'Manual inputs', reports:'Reports', yearTargets:'Targets', yearActuals:'Official actuals', highPotentialThreshold:'Settings'};
+const UNDO_KEYMAP = {opportunities:'bdos:opportunities', proposals:'bdos:proposals', team:'bdos:team', contacts:'bdos:contacts', initiatives:'bdos:initiatives', meetings:'bdos:meetings', prepItems:'bdos:prepItems', manualInputs:'bdos:manualInputs', reports:'bdos:reports', yearTargets:'bdos:yearTargets', yearActuals:'bdos:yearActuals', highPotentialThreshold:'bdos:highPotentialThreshold'};
+const UNDO_AREA = {opportunities:'Pipeline', proposals:'Proposal Library', team:'Team', contacts:'Contacts', initiatives:'BD Initiatives', meetings:'BD Updates Meeting', prepItems:'In preparation', manualInputs:'Manual inputs', reports:'Reports', yearTargets:'Targets', yearActuals:'Official actuals', highPotentialThreshold:'Settings'};
 const UNDO_FIELD = {name:'Name', title:'Title', client:'Client', sector:'Sector', serviceLine:'Department', stage:'Stage', outcome:'Outcome', value:'Fee (EGP)', valueUSD:'Fee ($)', executionFees:'Execution fees', fee:'Fee (EGP)', feeUSD:'Fee ($)', country:'Country', contractStatus:'Contract status', probability:'Potential', owner:'Owner', supporting:'Supporting member', createdDate:'Date', expectedCloseDate:'Expected close', submittedDate:'Submitted', dueDate:'Due date', notes:'Notes', consultingSplitValue:'Consulting share', pulseSplitValue:'Pulse share', phasing:'Fee phasing', status:'Status', task:'Task', tier:'Tier', role:'Role', capacity:'Capacity', company:'Company', email:'Email', phone:'Phone', industry:'Industry', desc:'Description', monthly:'Monthly fee', start:'First month', end:'Last month', total:'Total target', consulting:'Consulting', pulse:'Pulse', quarters:'Quarterly phasing', team:'Team', tags:'Tags', summary:'Summary', winLossReason:'Win/loss reason', link:'Link', pdfName:'Attached PDF', earnedOnly:'Earned months only', kind:'Type', date:'Date', plan:'Plan', steps:'Steps', milestones:'Milestones', notesLog:'Notes', startDate:'Start date'};
 const UNDO_MONEY = ['value','valueUSD','executionFees','fee','feeUSD','consultingSplitValue','pulseSplitValue','monthly','total','consulting','pulse'];
 function undoVal(k, v){
@@ -229,7 +230,7 @@ const EDIT_ACTIONS = ['openTargetModal','saveTarget','confirmAdvanceYear','advan
   'openOppModal','saveOpp','deleteOpp','changeOppStage','applyStageChange','openCrossPracticeSplitModal','confirmCrossPracticeSplit',
   'openFeesModal','saveFees','openProposalModal','saveProposal','deleteProposal',
   'assignOwner','openPrepItemModal','savePrepItem','deletePrepItem','openSubmitAttachModal','confirmSubmitWithAttachments','attachFilesToProposal','saveAttachments','markSubmitted',
-  'openTeamModal','saveTeam','deleteTeam','openContactModal','saveContact','deleteContact','openInitiativeModal','saveInitiative','deleteInitiative','addInitiativeNote','deleteInitiativeNote','setStepStatus','toggleMilestone',
+  'openTeamModal','saveTeam','deleteTeam','openContactModal','saveContact','deleteContact','openInitiativeModal','saveInitiative','deleteInitiative','addInitiativeNote','deleteInitiativeNote','setStepStatus','toggleMilestone','openNewMeetingModal','createMeeting','setMeetingField','setMeetingItem','addMeetingStep','setMeetingStep','removeMeetingStep','removeMeetingItem','openAddMeetingItemModal','addMeetingItem','deleteMeeting',
   'openNewReportModal','createReport','deleteReport','saveHighPotentialThreshold','importYearExcel','applyPlannedTarget','openStartYearModal','startNewYear','openPhasingModal','savePhasing','clearPhasing','openCustomBuilder','cbGenerate','crRefresh','openUndoModal','confirmUndo'];
 const SILENT_EDIT_ACTIONS = ['saveReportEdits','saveAOPEdits','saveSnapshotEdits'];   // called as a step of "Export", so no pop-up
 function installViewerGuards(){

@@ -55,6 +55,7 @@ async function loadAll(){
   state.prepItems = await loadKey('bdos:prepItems', []);
   state.contacts = await loadKey('bdos:contacts', []);
   state.initiatives = await loadKey('bdos:initiatives', []);
+  state.meetings = await loadKey('bdos:meetings', []);
   state.reports = await loadKey('bdos:reports', []);
   state.draftReport = null;
   state.highPotentialThreshold = await loadKey('bdos:highPotentialThreshold', 1000000);

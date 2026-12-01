@@ -31,7 +31,13 @@ const BDOS_STORE = (function(){
         const r = await fetch('api/session', {credentials:'same-origin', cache:'no-store'});
         const isJson = (r.headers.get('content-type')||'').includes('application/json');
         if(!isJson) return;                                    // a static host: no BDOS server here
-        if(r.status!==200) return;
+        if(r.status!==200){
+          // A BDOS server that isn't set up yet (e.g. no database). Say so instead of quietly
+          // falling back to keeping data in this browser, where nobody else would see it.
+          const d = await r.json().catch(()=>({}));
+          if(d && d.error){ S.mode = 'unconfigured'; S.error = d.error; }
+          return;
+        }
         const d = await r.json();
         if(typeof d.signedIn!=='boolean') return;
         S.mode = 'server';
@@ -137,7 +143,7 @@ const BDOS_STORE = (function(){
 })();
 
 // The parts of `state` that live in the shared workspace, each saved under 'bdos:'+name.
-const BDOS_SYNCED_FIELDS = ['opportunities','proposals','team','activity','yearTargets','activeYear','manualInputs','prepItems','contacts','initiatives','reports','highPotentialThreshold','yearActuals'];
+const BDOS_SYNCED_FIELDS = ['opportunities','proposals','team','activity','yearTargets','activeYear','manualInputs','prepItems','contacts','initiatives','meetings','reports','highPotentialThreshold','yearActuals'];
 let _bdosRemotePending = false;
 function bdosApplyRemote(key, value){
   const field = key.slice(5);
