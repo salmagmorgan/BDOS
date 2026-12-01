@@ -15,6 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BDOS">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>try{if(JSON.parse(localStorage.getItem('bdos-ui:theme'))==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 <script type="module" src="/src/vendor.js"></script>
 </head>
 <body>
@@ -38,6 +39,7 @@
     <div class="view" id="view-root"></div>
   </div>
 </div>
+<div id="nav-scrim" onclick="toggleNav(false)"></div>
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 </body>

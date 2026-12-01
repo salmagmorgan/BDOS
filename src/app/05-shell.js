@@ -63,7 +63,8 @@ function renderTopbar(){
   const meta = PAGE_META[state.view];
   const topbar = document.getElementById('topbar');
   topbar.innerHTML = `
-    <div>
+    <button class="menu-btn" onclick="toggleNav()" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div class="page-head">
       <div class="page-title">${meta.title}</div>
       <div class="page-sub">${typeof meta.sub==='function'?meta.sub():meta.sub}</div>
     </div>
@@ -74,6 +75,7 @@ function renderTopbar(){
       ${searchDropdownHTML()}
     </div>
     <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm refresh-btn theme-btn" onclick="toggleTheme()" title="${currentTheme()==='light'?'Switch to the dark view':'Switch to the light view'}" aria-label="Switch theme">${currentTheme()==='light'?ICONS.moon:ICONS.sun}</button>
       <button class="btn btn-ghost btn-sm refresh-btn" id="refresh-btn" onclick="refreshData()" title="Refresh: get the team's latest changes" aria-label="Refresh">${ICONS.refresh}</button>
       ${yearChipHTML()}
       ${canEdit()&&state.view==='pipeline'?`<button class="btn btn-primary" onclick="openOppModal()">${ICONS.plus} New Proposal</button>`:''}
@@ -183,7 +185,7 @@ function onGlobalSearchOld(v){
   }
 }
 
-function setView(v){ if(v!==state.view){ state.historicalCompare = false; state.meetingId = null; } state.view = v; state.search=''; state.searchOpen=false; state.yearMenuOpen=false; render(); }
+function setView(v){ document.body.classList.remove('nav-open'); if(v!==state.view){ state.historicalCompare = false; state.meetingId = null; } state.view = v; state.search=''; state.searchOpen=false; state.yearMenuOpen=false; render(); }
 function toggleYearMenu(e){ if(e) e.stopPropagation(); state.yearMenuOpen = !state.yearMenuOpen; renderTopbar(); }
 function selectYear(y){ state.yearMenuOpen = false; if(Number(y)===CURRENT_YEAR()){ renderTopbar(); return; } switchActiveYear(y); }
 function yearChipHTML(){
@@ -258,4 +260,22 @@ async function refreshData(){
     _refreshing = false;
     const b = document.getElementById('refresh-btn'); if(b) b.classList.remove('spinning');
   }
+}
+
+/* ---------- phone menu ---------- */
+function toggleNav(force){
+  const open = force===undefined ? !document.body.classList.contains('nav-open') : !!force;
+  document.body.classList.toggle('nav-open', open);
+}
+
+/* ---------- light / dark view (per person) ---------- */
+function currentTheme(){ return document.documentElement.getAttribute('data-theme')==='light' ? 'light' : 'dark'; }
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme', t==='light' ? 'light' : 'dark');
+  const meta = document.querySelector('meta[name="theme-color"]'); if(meta) meta.setAttribute('content', t==='light' ? '#F4F5FA' : '#0A0D18');
+}
+function toggleTheme(){
+  const next = currentTheme()==='light' ? 'dark' : 'light';
+  setUiPref('theme', next); applyTheme(next); render();
+  if(state.copilot && state.copilot.open) renderCopilot();
 }
