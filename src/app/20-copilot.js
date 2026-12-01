@@ -276,9 +276,8 @@ async function copilotRespond(q){
 CP_ACTIONS.ai_settings = {label:'AI settings', run:()=>setView('settings')};
 
 /* ---------- optional AI (Claude) ---------- */
-function copilotInClaude(){ try{ return /claude|anthropic/i.test(location.hostname||''); }catch(e){ return false; } }
-function copilotHosted(){ return !!(window.claude && typeof window.claude.use==='function') && BDOS_STORE.mode!=='artifact'; }
-function copilotAIReady(){ return !!state.copilotKey || !!state.copilotSample || (copilotInClaude() && state.copilotKeyless!==false); }
+function copilotServerAI(){ return BDOS_STORE.mode==='server' && !!(BDOS_STORE.session && BDOS_STORE.session.copilot); }
+function copilotAIReady(){ return copilotServerAI() || !!state.copilotSample; }
 function copilotContext(q){
   const n = cpYearNumbers();
   const snap = {
@@ -313,24 +312,21 @@ async function copilotAskAI(q){
   const system = `You are Copilot, the built-in assistant inside BDOS — The Board Consulting's Business Development Operating System. Help people use the app and understand their numbers.\nRules: be concise and practical; for how-to answers give short numbered steps that name the exact tab and button; use ONLY the workspace snapshot for numbers and say so if something isn't in it (and point to the tab where it can be found); you cannot change data yourself — tell the user which button to press; keep answers under about 160 words.\n\nApp guide:\n${guide}\n\nTabs: ${Object.values(CP_VIEW_NAMES).join(', ')}.\nHit rate = commissioned proposals ÷ all proposals sent (volume = by number, value = by £). Commissioned = won.`;
   const hist = state.copilot.messages.filter(m=>!m.pending && (m.role==='user' || m.ai)).slice(-6).map(m=>({role:m.role==='user'?'user':'assistant', content:cpStrip(m.html)}));
   const msgs = hist.concat([{role:'user', content:`Workspace data:\n${copilotContext(q)}\n\nQuestion: ${q}`}]);
-  if(!state.copilotKey && state.copilotSample) return copilotSampleAnswer(q, system, hist);
-  const headers = {'Content-Type':'application/json'};
-  let model = 'claude-sonnet-4-6';
-  if(state.copilotKey){ headers['x-api-key']=state.copilotKey; headers['anthropic-version']='2023-06-01'; headers['anthropic-dangerous-direct-browser-access']='true'; model = state.copilotModel || 'claude-sonnet-5-5'; }
-  try{
-    const ctl = new AbortController(); const to = setTimeout(()=>ctl.abort(), 30000);
-    const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', headers, signal:ctl.signal, body:JSON.stringify({model, max_tokens:700, system, messages:msgs})});
-    clearTimeout(to);
-    if(!res.ok){ if(!state.copilotKey){ state.copilotKeyless = false; } return state.copilotKey ? {html:`<div class="cp-note">The AI service answered with an error (${res.status}). Check your key and model in Settings → Copilot AI.</div>`} : null; }
-    const data = await res.json();
-    const text = (data.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n').trim();
-    if(!text) return null;
-    if(!state.copilotKey) state.copilotKeyless = true;
-    return {html:cpMd(text)};
-  }catch(e){
-    if(!state.copilotKey) state.copilotKeyless = false;
-    return state.copilotKey ? {html:`<div class="cp-note">I couldn’t reach the AI service just now (${esc(e.name==='AbortError'?'timed out':'network error')}). Here’s what I can do without it — ask about your numbers or how to do something.</div>`} : null;
+  if(copilotServerAI()){
+    try{
+      const r = await BDOS_STORE.api('POST', 'api/copilot', {system, messages:msgs});
+      if(r.status===200){
+        if(r.data.refused) return {html:'<div class="cp-note">I can’t help with that one. Try asking about your numbers or how to do something here.</div>'};
+        const text = String(r.data.text||'').trim();
+        return text ? {html:cpMd(text), ai:true} : null;
+      }
+      return {html:`<div class="cp-note">${esc(r.data.error || 'The AI service is unavailable right now.')} Here’s what I can do without it: ask about your numbers or how to do something.</div>`};
+    }catch(e){
+      return {html:'<div class="cp-note">I couldn’t reach the server just now. Ask about your numbers or how to do something, and I’ll answer from the built-in guide.</div>'};
+    }
   }
+  if(state.copilotSample) return copilotSampleAnswer(q, system, hist);
+  return null;
 }
 
 /* ---------- panel ---------- */
@@ -397,31 +393,14 @@ function initCopilot(){
 
 /* ---------- settings panel for the optional AI mode ---------- */
 function copilotSettingsHTML(){
-  if(copilotHosted()){
-    return `<div class="panel" style="max-width:640px;">
-      <div class="panel-head"><div><div class="panel-title">Copilot AI</div><div class="panel-title-sm">${state.copilotSample?'AI answers are on':'Built-in help only'}</div></div></div>
-      <div style="font-size:13px;color:var(--text-2);line-height:1.6;">${state.copilotSample?'Open-ended questions are answered by Claude on <b>your own Claude account</b>. You’ll be asked once to allow it; each answer uses a little of your Claude usage. Your question and a short summary of this workspace’s numbers are sent to write the answer.':'AI answers aren’t available in this view. Copilot still answers how-to questions and questions about your numbers from the built-in guide.'}</div>
-    </div>`;
-  }
-  const on = !!state.copilotKey;
+  const on = copilotAIReady();
+  const how = BDOS_STORE.mode==='server'
+    ? (on ? 'Open-ended questions are answered by Claude through this BDOS server. Your question and a short summary of this workspace’s numbers are sent to Anthropic to write the answer. No API key is stored in your browser.'
+          : 'AI answers are off. Your administrator can turn them on by setting <b>ANTHROPIC_API_KEY</b> on the BDOS server.')
+    : (on ? 'Open-ended questions are answered by Claude on <b>your own Claude account</b>.'
+          : 'AI answers need the BDOS server (<code>npm start</code>) with <b>ANTHROPIC_API_KEY</b> set. Without it, Copilot answers from the built-in guide and your live numbers.');
   return `<div class="panel" style="max-width:640px;">
-    <div class="panel-head"><div><div class="panel-title">Copilot AI (optional)</div><div class="panel-title-sm">${on?'AI answers are on':'Built-in help only'}</div></div></div>
-    <div style="font-size:13px;color:var(--text-2);line-height:1.6;margin-bottom:12px;">Out of the box, Copilot answers from this app’s own guide and your live numbers — no setup, works offline. To also let it take <b>open-ended questions</b>, add an Anthropic API key. Your question and a short summary of this workspace’s numbers are then sent to Anthropic to write the answer.</div>
-    <div class="field-row">
-      <div class="field" style="flex:2;"><label>API key</label><input type="password" id="cp-key" placeholder="${on?'••••••••  (saved on this device)':'sk-ant-…'}" autocomplete="off"></div>
-      <div class="field"><label>Model</label><input type="text" id="cp-model" value="${esc(state.copilotModel||'claude-sonnet-5-5')}"></div>
-    </div>
-    <div style="display:flex;gap:8px;">
-      <button class="btn btn-primary btn-sm" onclick="saveCopilotKey()">Save</button>
-      ${on?`<button class="btn btn-ghost btn-sm" onclick="removeCopilotKey()">Remove key</button>`:''}
-    </div>
-    <div class="section-note" style="margin:12px 0 0 0;">The key is stored only in this browser on this device — not in the shared file. Anyone using this browser profile could use it, so use a key with a spending limit.</div>
+    <div class="panel-head"><div><div class="panel-title">Copilot AI</div><div class="panel-title-sm">${on?'AI answers are on':'Built-in help only'}</div></div></div>
+    <div style="font-size:13px;color:var(--text-2);line-height:1.6;">${how}</div>
   </div>`;
 }
-function saveCopilotKey(){
-  const k = (document.getElementById('cp-key').value||'').trim(), m = (document.getElementById('cp-model').value||'').trim() || 'claude-sonnet-5-5';
-  state.copilotModel = m; saveKey('bdos:copilotModel', m);
-  if(k){ state.copilotKey = k; saveKey('bdos:copilotKey', k); }
-  showToast(k ? 'Copilot AI turned on' : 'Model saved'); renderCopilot(); render();
-}
-function removeCopilotKey(){ state.copilotKey = ''; saveKey('bdos:copilotKey', ''); showToast('AI key removed'); renderCopilot(); render(); }

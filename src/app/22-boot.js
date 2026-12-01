@@ -2,17 +2,37 @@
 async function boot(){
   const root = document.getElementById('view-root');
   root.innerHTML = `<div class="empty" style="padding-top:120px;"><div class="empty-sub">Loading workspace…</div></div>`;
-  await loadAll();
-  { const st = document.getElementById('sync-text'); if(st) st.textContent = BDOS_STORE.mode==='artifact' ? 'Synced to team workspace' : BDOS_STORE.mode==='browser' ? 'Saved in this browser' : 'Not saved — storage is blocked'; }
+  await BDOS_STORE.init();
+  if(BDOS_STORE.mode==='server' && !BDOS_STORE.session){
+    root.innerHTML = '';
+    renderNav();
+    openLoginModal();
+    return;
+  }
+  try{
+    await loadAll();
+  }catch(e){
+    console.error('load failed', e);
+    root.innerHTML = `<div class="empty" style="padding-top:120px;"><div class="empty-title">Couldn’t load the workspace</div><div class="empty-sub">${esc(e.message||String(e))}. Refresh the page to try again.</div></div>`;
+    return;
+  }
+  { const st = document.getElementById('sync-text'); if(st) st.textContent = (BDOS_STORE.mode==='artifact'||BDOS_STORE.mode==='server') ? 'Synced to team workspace' : BDOS_STORE.mode==='browser' ? 'Saved in this browser' : 'Not saved — storage is blocked'; }
   _undoSnap = undoTake();
   state.lastUser = await loadKey('bdos:lastUser', '');
   state.lastRole = await loadKey('bdos:lastRole', 'editor');
-  state.copilotKey = await loadKey('bdos:copilotKey', '');
-  state.copilotModel = await loadKey('bdos:copilotModel', 'claude-sonnet-5-5');
   state.copilotSeen = await loadKey('bdos:copilotSeen', false);
   installViewerGuards();
-  render();
-  initCopilot();
-  openWelcomeModal(false);
+  if(BDOS_STORE.mode==='server'){
+    const sess = BDOS_STORE.session;
+    state.currentUser = sess.name; state.role = sess.role; state.identityRequired = false;
+    saveKey('bdos:lastUser', sess.name);
+    render();
+    initCopilot();
+    bdosStartSync();
+  } else {
+    render();
+    initCopilot();
+    openWelcomeModal(false);
+  }
 }
 boot();

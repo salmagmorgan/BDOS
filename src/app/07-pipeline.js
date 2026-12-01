@@ -65,7 +65,7 @@ function renderPipelineBody(){
     </select>
     <select class="select" onchange="setPipelineFilter('owner',this.value)">
       <option value="All">All Owners</option>
-      ${owners().map(o=>`<option ${f.owner===o?'selected':''}>${o}</option>`).join('')}
+      ${owners().map(o=>`<option value="${esc(o)}" ${f.owner===o?'selected':''}>${esc(o)}</option>`).join('')}
     </select>
     <select class="select" onchange="setPipelineFilter('potential',this.value)">
       <option value="All" ${f.potential==='All'?'selected':''}>All Potential</option>

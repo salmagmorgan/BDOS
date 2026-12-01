@@ -179,6 +179,7 @@ function pickRole(r){
   document.querySelectorAll('.role-opt').forEach(el=>el.classList.toggle('active', el.dataset.role===r));
 }
 function openWelcomeModal(switching){
+  if(BDOS_STORE.mode==='server') return openAccountModal();
   const names = [...new Set((state.team||[]).map(t=>t.name))];
   const last = state.currentUser || state.lastUser || '';
   state.identityRequired = !switching;

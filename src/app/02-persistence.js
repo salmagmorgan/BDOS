@@ -4,7 +4,12 @@ async function loadKey(key, fallback){
     const res = await BDOS_STORE.get(key);
     if(res && res.value) return JSON.parse(res.value);
     return fallback;
-  }catch(e){ return fallback; }
+  }catch(e){
+    // With a server, only "this key doesn't exist yet" means "use the default". Any other
+    // failure must stop the load: treating it as empty could seed over real data.
+    if(BDOS_STORE.mode==='server' && e && e.message!=='not found') throw e;
+    return fallback;
+  }
 }
 async function saveKey(key, value, attempt){
   attempt = attempt || 1;
@@ -23,7 +28,10 @@ async function saveKey(key, value, attempt){
     return false;
   }
 }
-const DATA_VERSION = 9; // bump to force-refresh everyone's stored data from SEED_* on next load
+// The seed (the tracker as it stood when BDOS was set up) is loaded into an empty workspace once.
+// It never overwrites data people have entered: the original artifact replaced everyone's
+// opportunities and proposals whenever this number went up.
+const DATA_VERSION = 9;
 
 // Official achieved revenue by department for closed years (from the totals at the foot of each year's sheet).
 // 2024: Consulting 11.95M + CMI 10.59M (CMI is folded into Consulting), Pulse 15.22M. 2025: Consulting 52.6M, Pulse 34.8M.
@@ -54,10 +62,10 @@ async function loadAll(){
   const storedVersion = await loadKey('bdos:dataVersion', 0);
   const isEmpty = state.opportunities.length===0 && state.proposals.length===0 && state.team.length===0;
 
-  if(isEmpty || storedVersion < DATA_VERSION){
+  if(isEmpty && !storedVersion){
     state.opportunities = SEED_OPPORTUNITIES.slice();
     state.proposals = SEED_PROPOSALS.slice();
-    if(!state.team.length) state.team = SEED_TEAM.slice();
+    state.team = SEED_TEAM.slice();
     backfillTeamTiers();
     state.yearActuals = Object.assign({}, YEAR_ACTUALS_SEED, state.yearActuals||{});
     await saveKey('bdos:opportunities', state.opportunities);
@@ -65,8 +73,7 @@ async function loadAll(){
     await saveKey('bdos:team', state.team);
     await saveKey('bdos:yearActuals', state.yearActuals);
     await saveKey('bdos:dataVersion', DATA_VERSION);
-    try{ const old = await BDOS_STORE.list('bdos:file:'); for(const k of ((old&&old.keys)||[])){ await BDOS_STORE.delete(k); } }catch(e){}
-    state.activity = [{id:uid('act'), ts:Date.now(), type:'create', text:'Workspace data replaced with the actual tracker — <b>'+SEED_OPPORTUNITIES.length+'</b> opportunities loaded (2024–2026).'}].concat(state.activity||[]).slice(0,1000);
+    state.activity = [{id:uid('act'), ts:Date.now(), type:'create', text:'Workspace set up from the BD tracker — <b>'+SEED_OPPORTUNITIES.length+'</b> opportunities loaded (2024–2026).'}].concat(state.activity||[]).slice(0,1000);
     await saveKey('bdos:activity', state.activity);
   } else {
     await backfillTeamRoster();
@@ -82,16 +89,13 @@ function backfillTeamTiers(){
 }
 const DEPARTED_TEAM_NAMES = ['Noran Azzam']; // people removed from the roster after leaving the org — historical work stays attributed to them, they just no longer appear as a caliber
 async function backfillTeamRoster(){
-  const existingNames = new Set(state.team.map(t=>t.name));
-  const missing = SEED_TEAM.filter(t=>!existingNames.has(t.name));
-  if(missing.length){
-    state.team = state.team.concat(missing);
-  }
+  // Only tidies the roster (people who left, missing tiers). It used to re-add every seed member
+  // on each load, which brought back anyone an editor had removed.
   const beforeDeparted = state.team.length;
   state.team = state.team.filter(t=>!DEPARTED_TEAM_NAMES.includes(t.name));
   const departedRemoved = state.team.length !== beforeDeparted;
   const tiersChanged = backfillTeamTiers();
-  if(missing.length || tiersChanged || departedRemoved){
+  if(tiersChanged || departedRemoved){
     await saveKey('bdos:team', state.team);
   }
 }

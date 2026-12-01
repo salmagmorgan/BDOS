@@ -181,11 +181,8 @@ function reportTypeLabel(r){ return r.baseType ? `${r.baseType} · from referenc
 function reportPeriodLabel(r){ return r.periodLabel ? r.periodLabel : (r.type==='QBR'?`Q${r.sub} ${r.year}`: r.type==='Half-Year Review'?`H${r.sub} ${r.year}`: r.year); }
 
 /* ---------- reading a reference file (in the browser — nothing is uploaded) ---------- */
-function crLoadScript(url){ return new Promise((res,rej)=>{ const t = setTimeout(()=>rej(new Error('timeout')), 15000); const s=document.createElement('script'); s.src=url; s.onload=()=>{ clearTimeout(t); res(); }; s.onerror=()=>{ clearTimeout(t); rej(new Error('load')); }; document.head.appendChild(s); }); }
 async function crEnsureJSZip(){
-  if(window.JSZip) return;
-  try{ await crLoadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'); }catch(e){}
-  if(!window.JSZip) throw new Error('The file reader could not be loaded — check your internet connection and try again.');
+  if(!window.JSZip) throw new Error('The file reader did not load — refresh the page and try again.');
 }
 const crTxt = (el, tag) => Array.from(el.getElementsByTagName(tag)).map(t=>t.textContent).join('');
 async function crFromPptx(buf){
@@ -223,10 +220,9 @@ function crFromSheet(buf, ext){
   return wb.SheetNames.map((n,i)=>{ const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:''}).slice(0,6); return {where:`Sheet ${i+1}`, title:n, text:rows.map(r=>r.filter(x=>String(x).trim()).join(' | ')).join(' · ')}; });
 }
 async function crFromPdf(buf){
-  if(!window.pdfjsLib){ try{ await crLoadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'); }catch(e){} }
-  const lib = window.pdfjsLib; if(!lib) throw new Error('The PDF reader could not be loaded — check your internet connection, or attach a PowerPoint / Word / Excel / text version instead.');
-  try{ lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; }catch(e){}
-  const doc = await lib.getDocument({data:new Uint8Array(buf)}).promise, out = [];
+  let lib;
+  try{ lib = await window.bdosLoadPdfJs(); }catch(e){ throw new Error('The PDF reader could not be loaded — refresh the page, or attach a PowerPoint / Word / Excel / text version instead.'); }
+  const doc = await lib.getDocument({data:new Uint8Array(buf), isEvalSupported:false}).promise, out = [];
   for(let p=1;p<=Math.min(doc.numPages,40);p++){
     const tc = await (await doc.getPage(p)).getTextContent();
     const lines = {}; tc.items.forEach(it=>{ if(!String(it.str).trim()) return; const y = Math.round(it.transform[5]/3); (lines[y]=lines[y]||{size:0, parts:[]}); lines[y].parts.push(it.str); lines[y].size = Math.max(lines[y].size, Math.abs(it.transform[0])||it.height||0); });
