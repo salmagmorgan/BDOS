@@ -30,7 +30,7 @@ function renderTeam(){
           <span class="avatar" style="width:34px;height:34px;font-size:13px;">${initials(t.name)}</span>
           <div>
             <div style="font-family:var(--font-display);font-size:15px;color:var(--parchment);">${esc(t.name)}</div>
-            <div style="font-size:11px;color:var(--text-3);">${esc(t.role||'BD Team')}</div>
+            <div style="font-size:11px;color:var(--text-3);">${esc(t.role||'BD Team')}${t.email?` · <a href="mailto:${esc(t.email)}" onclick="event.stopPropagation()" style="color:var(--brass-bright);text-decoration:none;">${esc(t.email)}</a>`:''}</div>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;margin-bottom:10px;">

@@ -15,8 +15,11 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [
+    // server.spec.js starts from an empty workspace (it sets up the owner), so it runs first.
     { name: 'node-server', testMatch: 'server.spec.js', use: { baseURL: 'http://127.0.0.1:8123' } },
+    { name: 'node-server-features', testMatch: 'features.spec.js', dependencies: ['node-server'], use: { baseURL: 'http://127.0.0.1:8123' } },
     { name: 'vercel-postgres', testMatch: 'server.spec.js', use: { baseURL: 'http://127.0.0.1:8124' } },
+    { name: 'vercel-postgres-features', testMatch: 'features.spec.js', dependencies: ['vercel-postgres'], use: { baseURL: 'http://127.0.0.1:8124' } },
     { name: 'static', testMatch: 'static.spec.js', use: { baseURL: 'http://127.0.0.1:4174' } },
   ],
   webServer: [

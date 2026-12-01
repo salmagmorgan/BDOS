@@ -87,6 +87,8 @@ function backfillTeamTiers(){
   });
   return changed;
 }
+// Work emails known when BDOS was set up, filled in for people who don't have one yet.
+const KNOWN_TEAM_EMAILS = {'Mostafa Serag':'mostafa.serag@theboardconsulting.com', 'Youssef Ottuzbir':'y.otuzbir@theboardconsulting.com'};
 const DEPARTED_TEAM_NAMES = ['Noran Azzam']; // people removed from the roster after leaving the org — historical work stays attributed to them, they just no longer appear as a caliber
 async function backfillTeamRoster(){
   // Only tidies the roster (people who left, missing tiers). It used to re-add every seed member
@@ -95,7 +97,9 @@ async function backfillTeamRoster(){
   state.team = state.team.filter(t=>!DEPARTED_TEAM_NAMES.includes(t.name));
   const departedRemoved = state.team.length !== beforeDeparted;
   const tiersChanged = backfillTeamTiers();
-  if(tiersChanged || departedRemoved){
+  let emailsAdded = false;
+  state.team.forEach(t=>{ if(!t.email && KNOWN_TEAM_EMAILS[t.name]){ t.email = KNOWN_TEAM_EMAILS[t.name]; emailsAdded = true; } });
+  if(tiersChanged || departedRemoved || emailsAdded){
     await saveKey('bdos:team', state.team);
   }
 }

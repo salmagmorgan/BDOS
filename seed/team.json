@@ -5,7 +5,8 @@
   "role": "BD Team",
   "capacity": 10,
   "notes": "66 proposals on record.",
-  "tier": "core"
+  "tier": "core",
+  "email": "mostafa.serag@theboardconsulting.com"
  },
  {
   "id": "team_core_1",
@@ -13,7 +14,8 @@
   "role": "BD Team",
   "capacity": 10,
   "notes": "81 proposals on record.",
-  "tier": "core"
+  "tier": "core",
+  "email": "y.otuzbir@theboardconsulting.com"
  },
  {
   "id": "team_core_3",

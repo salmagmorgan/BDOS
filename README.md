@@ -5,21 +5,28 @@ The Board Consulting's Business Development Excellence Operating System. It trac
 This repository started from the BDOS artifact. The screens and the numbers they show are the same. What changed is everything around them, so a team can rely on it day to day:
 
 - Data is shared through a server (on Vercel, with Neon Postgres) instead of living in each person's browser.
-- People sign in. Editors and viewers get different passwords, and the server enforces the difference.
+- Everyone signs in with their own work email. Owners decide who is an Owner, Editor or Viewer from the Team Access page, and the server enforces it.
 - When two people save at the same time, their changes are merged record by record instead of one overwriting the other. Each browser picks up the team's changes every 15 seconds.
 - A copy of all data is taken before the first change of each day (30 days are kept), and an audit log records every change and sign-in.
 - Copilot's AI answers go through the server. The Anthropic API key never reaches a browser.
 - All libraries are bundled, so nothing loads from a CDN.
+
+Added since the artifact:
+
+- BD Initiatives have a plan, steps and key milestones (each with dates and a responsible person), a log of dated notes, and export as a report (PDF) or to Excel.
+- Historical Business has a Compare years button: year against year by sector or by client, with sent, won and hit rate, and an Excel export.
+- Proposals to Prepare & Submit can be shared via Outlook, one proposal or the whole list. Team members have an email address in BD Calibers for this.
 
 ## Deploying on Vercel with Neon
 
 You do this once, in the Vercel dashboard.
 
 1. In Vercel, choose Add New, then Project, and import the `salmagmorgan/BDOS` repository from GitHub. If it isn't listed, let Vercel's GitHub app see the repository (Vercel shows a link to adjust its GitHub permissions). Vercel reads `vercel.json`, so leave the build settings as they are.
-2. Before the first deploy, open Environment Variables and add `BDOS_EDITOR_PASSWORD` (at least 10 characters). Add `BDOS_VIEWER_PASSWORD` if you want view-only access, and `ANTHROPIC_API_KEY` if you want AI answers in Copilot. Then deploy. The first deploy will show "BDOS is not configured yet" until the database is connected. That is expected.
+2. Before the first deploy, open Environment Variables and add `BDOS_SETUP_PASSWORD` (at least 10 characters; give it only to the owners). Add `ANTHROPIC_API_KEY` if you want AI answers in Copilot. Then deploy. The first deploy will show "BDOS is not configured yet" until the database is connected. That is expected.
 3. Open the project's Storage tab, choose Create Database, pick Neon (Serverless Postgres), and connect it to the project. For environments, tick Production only. Vercel then sets `DATABASE_URL` for you.
 4. Redeploy (Deployments, the latest one, Redeploy) so the function picks up `DATABASE_URL`.
-5. Open the site and sign in with your name and the editor password. The first editor to sign in sets up the workspace from the tracker data in `seed/` (571 opportunities from 2024 to 2026). After that the seed is never used again, so nothing anyone enters is overwritten.
+5. Open the site. Mostafa or Youssef enters their work email and any password; BDOS sees they are an owner and asks for the setup password, their name and their own new password. The first sign-in sets up the workspace from the tracker data in `seed/` (571 opportunities from 2024 to 2026). After that the seed is never used again, so nothing anyone enters is overwritten.
+6. The owner opens Administration, then Team Access, and adds everyone else.
 
 The tables are created automatically on first use. There is nothing to run against the database.
 
@@ -27,14 +34,31 @@ Every push to `main` deploys again. Pull requests get preview deployments. Becau
 
 Vercel's Hobby plan is for personal, non-commercial use. A company workspace belongs on the Pro plan.
 
+## Who can do what
+
+There are three kinds of access:
+
+| Access | Can do |
+| --- | --- |
+| Owner | Everything, plus the Team Access page and backups |
+| Editor | Add and change data |
+| Viewer | Look, search, filter and export, but change nothing |
+
+Owners manage access in Administration, then Team Access (the page only shows for owners). To add someone, enter their name, work email and access, then send them the invite link it shows, by copying it or with Send via Outlook. The link works once, for 7 days; they choose their own password with it. From the same page an owner can change someone's access (it applies at once), send a new link when someone forgets their password (the old password stops working), or remove access (they are signed out straight away).
+
+Mostafa Serag and Youssef Ottuzbir are owners by default (`BDOS_OWNER_EMAILS`). Listed owners can't be removed or demoted from the app, so nobody can lock the team out. Only `@theboardconsulting.com` addresses can be invited (`BDOS_ALLOWED_EMAIL_DOMAINS`).
+
+Everyone can change their own password by clicking their name at the top right.
+
 ## Configuration
 
 All settings are environment variables. `.env.example` lists them.
 
 | Variable | What it does |
 | --- | --- |
-| `BDOS_EDITOR_PASSWORD` | Required. Lets people add and change data. At least 10 characters. |
-| `BDOS_VIEWER_PASSWORD` | Optional. View-only access. Must differ from the editor password. |
+| `BDOS_SETUP_PASSWORD` | Required, at least 10 characters. Owners use it once, the first time they sign in, to prove who they are. (`BDOS_EDITOR_PASSWORD`, its old name, still works.) |
+| `BDOS_OWNER_EMAILS` | Owners, separated by commas. Default `mostafa.serag@theboardconsulting.com,y.otuzbir@theboardconsulting.com`. |
+| `BDOS_ALLOWED_EMAIL_DOMAINS` | Which addresses owners can invite. Default `theboardconsulting.com`. Set it empty to allow any. |
 | `DATABASE_URL` | Postgres connection string. Set by Vercel's Neon integration. `POSTGRES_URL` also works. Without it, the Node server keeps data in files instead. |
 | `ANTHROPIC_API_KEY` | Optional. Turns on AI answers in Copilot. Without it, Copilot still answers how-to questions and questions about your numbers from its built-in guide. |
 | `BDOS_COPILOT_MODEL` | Model for Copilot. Default `claude-opus-5-5`. |
@@ -43,11 +67,11 @@ All settings are environment variables. `.env.example` lists them.
 | `BDOS_DATA_DIR` | File store only. Default `./data` (`/data` in Docker). |
 | `PORT`, `BDOS_TRUST_PROXY`, `BDOS_SECURE_COOKIES` | Node server only. See `.env.example`. |
 
-Changing a password signs nobody out. To sign everyone out, set `BDOS_SESSION_SECRET` to a new random value (or change it) and redeploy.
+To sign everyone out at once, set `BDOS_SESSION_SECRET` to a new random value (or change it) and redeploy.
 
 ## Backups and restoring
 
-Signed-in editors can download:
+Signed-in owners can download:
 
 - everything as it is now, from `/api/backup`
 - any daily copy, from `/api/backup?day=2026-12-01` (the list of days is at `/api/backups`)
@@ -80,7 +104,7 @@ npm run build
 cp .env.example .env
 ```
 
-Set at least `BDOS_EDITOR_PASSWORD` in `.env`, then:
+Set at least `BDOS_SETUP_PASSWORD` in `.env`, then:
 
 ```bash
 npm start
@@ -137,6 +161,10 @@ npm run check
 ```
 
 This runs the unit tests, the build, and the browser tests. The browser tests need Chromium from Playwright (`npx playwright install chromium`).
+
+## Sharing via Outlook
+
+The Share via Outlook buttons (on proposals in preparation, the whole preparation list, initiatives, and invite links) open a dialog with To, Cc, subject and message filled in. You can edit them, then choose Outlook on the web or the Outlook app; Outlook opens with the email ready and you press Send there. BDOS never sends email itself. Addresses come from each person's Work email in BD Calibers, so add those once. Very long messages are shortened to fit an email link; Copy text gives the full version.
 
 ## Known limits
 

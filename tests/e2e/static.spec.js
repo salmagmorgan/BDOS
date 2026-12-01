@@ -50,7 +50,10 @@ test('text people type is shown as text, never run as code', async ({ page }) =>
     'bdos:team': poison(read('team'), 'team'),
     'bdos:dataVersion': 9,
     'bdos:contacts': [{ id: 'c1', name: pay('contact.name'), company: pay('contact.company'), title: pay('contact.title'), industry: pay('contact.industry'), email: pay('contact.email'), notes: pay('contact.notes') }],
-    'bdos:initiatives': [{ id: 'i1', name: pay('init.name'), owner: pay('init.owner'), status: 'Not Started', notes: pay('init.notes') }],
+    'bdos:initiatives': [{ id: 'i1', name: pay('init.name'), owner: pay('init.owner'), supporting: pay('init.team'), task: pay('init.task'), plan: pay('init.plan'), status: 'Not Started', notes: pay('init.notes'), startDate: '2026-01-01', dueDate: '2026-12-31',
+      steps: [{ id: 's1', title: pay('step.title'), owner: pay('step.owner'), start: '2026-01-01', due: '2026-02-01', status: 'In Progress' }],
+      milestones: [{ id: 'm1', title: pay('ms.title'), owner: pay('ms.owner'), due: '2026-03-01', done: false }],
+      notesLog: [{ id: 'n1', ts: 1764000000000, author: pay('note.author'), text: pay('note.text') }] }],
     'bdos:prepItems': [{ id: 'p1', name: pay('prep.name'), client: pay('prep.client'), owner: pay('prep.owner'), sector: 'Other', serviceLine: 'Consulting', dueDate: '2026-01-01', notes: pay('prep.notes') }],
     'bdos:manualInputs': [{ id: 'm1', kind: 'one-off', desc: pay('manual.desc'), value: 1000, serviceLine: 'Consulting', date: '2026-03-01' }],
   };
@@ -71,6 +74,8 @@ test('text people type is shown as text, never run as code', async ({ page }) =>
     'openTeamModal(state.team[0].id)', 'openContactModal("c1")', 'openInitiativeModal("i1")', 'openPrepItemModal("p1")',
     'openFeesModal(state.proposals[0].id)', 'openPhasingModal(state.opportunities[0].id)', 'openTargetBreakdownModal("All")',
     'openManualInputModal()', 'openStartYearModal()', '(state.search="X", state.searchOpen=true, renderTopbar())', 'openCopilot()',
+    'openInitiativeView("i1")', 'openInitiativeModal("i1")', 'shareInitiative("i1")', 'sharePrepItem("p1")', 'sharePrepQueue()',
+    '(setView("historical"), openHistoricalCompare())', '(setView("historical"), openHistoricalCompare(), setCmp("by","client"))',
   ];
   for (const js of actions) {
     await page.evaluate(js);
@@ -92,6 +97,7 @@ test('text people type is shown as text, never run as code', async ({ page }) =>
     }
     return out;
   });
+  if (/<img src=x/.test(await page.evaluate(() => buildInitiativesReportHTML(['i1'])))) exportLeaks.push('initiative report');
   await page.waitForTimeout(200);
   expect(exportLeaks).toEqual([]);
   expect(await page.evaluate(() => window.__xss || [])).toEqual([]);

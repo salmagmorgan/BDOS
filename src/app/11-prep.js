@@ -7,7 +7,10 @@ function renderPrep(){
   <div class="panel">
     <div class="panel-head">
       <div><div class="panel-title">In Preparation</div><div class="panel-title-sm">Being worked on — not yet sent to the client. Full details captured now, so submitting is one click.</div></div>
-      <button class="btn btn-primary btn-sm" onclick="openPrepItemModal()">${ICONS.plus} Add Proposal in Preparation</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="sharePrepQueue()" title="Email the whole list to the team">✉ Share list via Outlook</button>
+        <button class="btn btn-primary btn-sm" onclick="openPrepItemModal()">${ICONS.plus} Add Proposal in Preparation</button>
+      </div>
     </div>
     ${prepItems.length ? `<table><thead><tr><th>Proposal Name</th><th>Client</th><th>Value</th><th>Owner</th><th>Due Date</th><th></th></tr></thead><tbody>
       ${prepItems.map(p=>{
@@ -20,6 +23,7 @@ function renderPrep(){
           <td>${hasOwner?`<span class="avatar" style="width:22px;height:22px;font-size:9.5px;margin-right:8px;">${initials(p.owner)}</span>${esc(p.owner)}`:'<span style="color:var(--text-3)">Unassigned</span>'}</td>
           <td style="color:${overdue?'var(--brick)':'var(--text-2)'};">${p.dueDate?fmtDate(p.dueDate):'—'}</td>
           <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();sharePrepItem('${p.id}')" title="Email this to the responsible person and the team">✉ Share</button>
             <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openSubmitAttachModal('${p.id}')">Submit →</button>
           </td>
         </tr>`;
@@ -78,6 +82,7 @@ function openPrepItemModal(id){
       <div class="modal-foot">
         ${editing?`<button class="btn btn-danger" onclick="deletePrepItem('${p.id}')">Delete</button>`:''}
         <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        ${editing?`<button class="btn btn-ghost" onclick="sharePrepItem('${p.id}')">✉ Share via Outlook</button>`:''}
         ${editing?`<button class="btn btn-ghost" onclick="openSubmitAttachModal('${p.id}')">Submit to Pipeline →</button>`:''}
         <button class="btn btn-primary" onclick="savePrepItem('${p.id}', ${editing?'true':'false'})">${editing?'Save Changes':'Add to Preparation'}</button>
       </div>
@@ -290,7 +295,10 @@ function openTeamModal(id){
     <div class="modal" style="width:480px;">
       <div class="modal-head"><div class="modal-title">${editing?'Edit Team Member':'Add Team Member'}</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
       <div class="modal-body">
-        <div class="field"><label>Name</label><input type="text" id="t-name" value="${esc(t.name)}" placeholder="Full name"></div>
+        <div class="field-row">
+          <div class="field"><label>Name</label><input type="text" id="t-name" value="${esc(t.name)}" placeholder="Full name"></div>
+          <div class="field"><label>Work email</label><input type="email" id="t-email" value="${esc(t.email||'')}" placeholder="name@theboardconsulting.com"></div>
+        </div>
         <div class="field-row">
           <div class="field"><label>Role</label><input type="text" id="t-role" value="${esc(t.role)}" placeholder="e.g. Partner, BD Manager"></div>
           <div class="field"><label>Capacity (concurrent deals)</label><input type="number" id="t-cap" value="${t.capacity}" min="1"></div>
@@ -312,7 +320,9 @@ function openTeamModal(id){
 function saveTeam(id, editing){
   const name = document.getElementById('t-name').value.trim();
   if(!name){ showToast('Name is required'); return; }
-  const rec = { id, name, role:document.getElementById('t-role').value.trim(), capacity:Number(document.getElementById('t-cap').value)||5, tier:document.getElementById('t-tier').value, notes:document.getElementById('t-notes').value.trim() };
+  const email = document.getElementById('t-email').value.trim().toLowerCase();
+  if(email && !/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email)){ showToast('That email address doesn\'t look right'); return; }
+  const rec = { id, name, email, role:document.getElementById('t-role').value.trim(), capacity:Number(document.getElementById('t-cap').value)||5, tier:document.getElementById('t-tier').value, notes:document.getElementById('t-notes').value.trim() };
   if(editing){ const idx=state.team.findIndex(t=>t.id===id); state.team[idx]=rec; logActivity('team',`<b>${esc(name)}</b>'s profile was updated`); }
   else { state.team.push(rec); logActivity('team',`<b>${esc(name)}</b> joined the BD team roster as ${rec.tier==='core'?'a Core Member':'Supporting Team'}`); }
   saveKey('bdos:team', state.team);
@@ -326,4 +336,53 @@ function deleteTeam(id){
   if(t) logActivity('team', `<b>${esc(t.name)}</b> was removed from the roster`);
   closeModal(); render();
   showToast('Team member removed');
+}
+
+/* ---------- Share via Outlook ---------- */
+function teamEmail(name){ const t = (state.team||[]).find(x=>x.name===name); return t && t.email ? t.email : ''; }
+function coreTeamEmails(){ return (state.team||[]).filter(t=>t.tier==='core' && t.email).map(t=>t.email); }
+function bdosLink(){ return location.origin + location.pathname; }
+function dueText(d){
+  if(!d) return 'no due date';
+  const n = daysUntil(d);
+  return fmtDate(d) + (n==null ? '' : n<0 ? ` (overdue by ${-n} day${n===-1?'':'s'})` : n===0 ? ' (today)' : ` (in ${n} day${n===1?'':'s'})`);
+}
+function prepItemText(p){
+  return [
+    `${p.name}`,
+    `Client: ${p.client||'not set'}`,
+    `Industry: ${p.sector||'—'} · Department: ${p.serviceLine||'—'}`,
+    `Value: ${p.value ? fmtMoney(p.value) : 'not set'}`,
+    `Responsible: ${p.owner||'unassigned'}`,
+    `Due: ${dueText(p.dueDate)}`,
+    p.notes ? `Notes: ${p.notes}` : '',
+  ].filter(Boolean).join('\n');
+}
+function sharePrepItem(id){
+  const p = (state.prepItems||[]).find(x=>x.id===id);
+  if(!p) return;
+  const ownerMail = teamEmail(p.owner);
+  const to = ownerMail ? [ownerMail] : coreTeamEmails();
+  const cc = coreTeamEmails().filter(e=>!to.includes(e));
+  const missing = p.owner && !ownerMail ? [p.owner] : [];
+  openShareModal({
+    to, cc, missing,
+    subject: `Proposal to prepare: ${p.name}${p.client?' — '+p.client:''}`,
+    body: `Hi ${p.owner ? p.owner.split(' ')[0] : 'team'},\n\nThis proposal is in preparation in BDOS:\n\n${prepItemText(p)}\n\nOpen BDOS: ${bdosLink()}\n\n${state.currentUser||''}`,
+  });
+}
+function sharePrepQueue(){
+  const items = (state.prepItems||[]).slice().sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999'));
+  const needsOwner = prepQueue();
+  if(!items.length && !needsOwner.length){ showToast('Nothing to share: the list is empty'); return; }
+  const everyone = (state.team||[]).filter(t=>t.email).map(t=>t.email);
+  const noEmail = (state.team||[]).filter(t=>t.tier==='core' && !t.email).map(t=>t.name);
+  const parts = [];
+  if(items.length) parts.push(`IN PREPARATION (${items.length})\n\n` + items.map((p,i)=>`${i+1}. ${prepItemText(p).replace(/\n/g,'\n   ')}`).join('\n\n'));
+  if(needsOwner.length) parts.push(`SUBMITTED, NEEDS AN OWNER (${needsOwner.length})\n\n` + needsOwner.map((o,i)=>`${i+1}. ${o.name} — ${o.client||'no client'} · ${fmtOppValue(o)}`).join('\n'));
+  openShareModal({
+    to: everyone, cc: [], missing: noEmail,
+    subject: `Proposals to prepare & submit — ${fmtDate(new Date().toISOString().slice(0,10))}`,
+    body: `Hi team,\n\nHere is where the proposals queue stands:\n\n${parts.join('\n\n')}\n\nOpen BDOS: ${bdosLink()}\n\n${state.currentUser||''}`,
+  });
 }
