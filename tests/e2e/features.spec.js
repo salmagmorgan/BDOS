@@ -135,7 +135,7 @@ test('a proposal in preparation is shared via Outlook with the responsible perso
   await page.getByRole('button', { name: 'Add to Preparation' }).click();
   await page.locator('tr', { hasText: 'Retail Growth Strategy' }).getByRole('button', { name: '✉ Share' }).click();
 
-  await expect(page.locator('#mail-to')).toHaveValue('mostafa.serag@theboardconsulting.com');
+  await expect(page.locator('#mail-to')).toHaveValue('m.serag@theboardconsulting.com');
   await expect(page.locator('#mail-cc')).toHaveValue('y.otuzbir@theboardconsulting.com');
   await expect(page.locator('#mail-subject')).toHaveValue('Proposal to prepare: Retail Growth Strategy — Client X');
   expect(await page.locator('#mail-body').inputValue()).toContain('Due: Jan 10, 2027');
@@ -147,7 +147,7 @@ test('a proposal in preparation is shared via Outlook with the responsible perso
   expect([target, features]).toEqual(['_blank', 'noopener']);
   const url = new URL(opened);
   expect(url.origin + url.pathname).toBe('https://outlook.office.com/mail/deeplink/compose');
-  expect(url.searchParams.get('to')).toBe('mostafa.serag@theboardconsulting.com');
+  expect(url.searchParams.get('to')).toBe('m.serag@theboardconsulting.com');
   expect(url.searchParams.get('cc')).toBe('y.otuzbir@theboardconsulting.com');
   expect(url.searchParams.get('subject')).toBe('Proposal to prepare: Retail Growth Strategy — Client X');
 
@@ -158,7 +158,7 @@ test('a proposal in preparation is shared via Outlook with the responsible perso
   await page.evaluate(() => closeModal());
   await page.getByRole('button', { name: 'Share list via Outlook' }).click();
   const to = await page.locator('#mail-to').inputValue();
-  expect(to).toContain('mostafa.serag@theboardconsulting.com');
+  expect(to).toContain('m.serag@theboardconsulting.com');
   expect(to).toContain('y.otuzbir@theboardconsulting.com');
   expect(await page.locator('#mail-body').inputValue()).toContain('Retail Growth Strategy');
 });
@@ -252,7 +252,7 @@ test('BD updates meetings: notes and next steps, carried over and compared with 
   expect((await download).suggestedFilename()).toBe('BD_Meeting_2026-12-01.xlsx');
 
   await page.getByRole('button', { name: '✉ Share via Outlook' }).click();
-  expect(await page.locator('#mail-to').inputValue()).toContain('mostafa.serag@theboardconsulting.com');
+  expect(await page.locator('#mail-to').inputValue()).toContain('m.serag@theboardconsulting.com');
   expect(await page.locator('#mail-body').inputValue()).toContain(name);
   expect(errors).toEqual([]);
 

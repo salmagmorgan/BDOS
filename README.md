@@ -63,7 +63,7 @@ All settings are environment variables. `.env.example` lists them.
 | Variable | What it does |
 | --- | --- |
 | `BDOS_SETUP_PASSWORD` | Required, at least 10 characters. Owners use it once, the first time they sign in, to prove who they are. (`BDOS_EDITOR_PASSWORD`, its old name, still works.) |
-| `BDOS_OWNER_EMAILS` | Owners, separated by commas. Default `mostafa.serag@theboardconsulting.com,y.otuzbir@theboardconsulting.com`. |
+| `BDOS_OWNER_EMAILS` | Owners, separated by commas. Default `m.serag@theboardconsulting.com,y.otuzbir@theboardconsulting.com`. |
 | `BDOS_ALLOWED_EMAIL_DOMAINS` | Which addresses owners can invite. Default `theboardconsulting.com`. Set it empty to allow any. |
 | `DATABASE_URL` | Postgres connection string. Set by Vercel's Neon integration. `POSTGRES_URL` also works. Without it, the Node server keeps data in files instead. |
 | `ANTHROPIC_API_KEY` | Optional. Turns on AI answers in Copilot. Without it, Copilot still answers how-to questions and questions about your numbers from its built-in guide. |

@@ -35,7 +35,7 @@ describe('configuration', () => {
   });
   it('defaults the owners to Mostafa and Youssef and invites to the company domain', () => {
     const { cfg } = loadConfig({ BDOS_SETUP_PASSWORD: 'long-enough-1' });
-    expect(cfg.ownerEmails).toEqual(['mostafa.serag@theboardconsulting.com', 'y.otuzbir@theboardconsulting.com']);
+    expect(cfg.ownerEmails).toEqual(['m.serag@theboardconsulting.com', 'y.otuzbir@theboardconsulting.com']);
     expect(cfg.allowedEmailDomains).toEqual(['theboardconsulting.com']);
   });
   it('on Vercel, requires a database and secure cookies', () => {

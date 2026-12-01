@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-const DEFAULT_OWNERS = 'mostafa.serag@theboardconsulting.com,y.otuzbir@theboardconsulting.com';
+const DEFAULT_OWNERS = 'm.serag@theboardconsulting.com,y.otuzbir@theboardconsulting.com';
 const list = (v) => String(v || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
 
 export function loadConfig(env = process.env) {
