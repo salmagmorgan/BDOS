@@ -10,6 +10,14 @@ function renderSettings(){
   </div>
 
   <div class="panel" style="max-width:640px;">
+    <div class="panel-head"><div><div class="panel-title">Executive Center</div><div class="panel-title-sm">What everyone sees on the first page</div></div></div>
+    <label style="display:flex;gap:10px;align-items:center;font-size:13px;text-transform:none;letter-spacing:0;color:var(--text-1);">
+      <input type="checkbox" id="set-show-target" ${showCompanyTarget()?'checked':''} onchange="setShowCompanyTarget(this.checked)"> Show the Company Target (the target panel and the target in the summary banner)
+    </label>
+    <div class="section-note" style="margin:10px 0 0 0;">Hidden for now. The targets stay saved and keep driving Reports and Forecast; only the Executive Center stops showing them.</div>
+  </div>
+
+  <div class="panel" style="max-width:640px;">
     <div class="panel-head"><div><div class="panel-title">Win Probability Bands</div><div class="panel-title-sm">Fixed mapping used by the manual High / Medium / Low potential selector</div></div></div>
     <div style="display:flex;gap:24px;">
       ${Object.entries(PROB_LEVELS).map(([label,val])=>`<div><div style="font-family:var(--font-display);font-size:20px;color:var(--parchment);">${val}%</div><div style="font-size:11px;color:var(--text-3);">${label}</div></div>`).join('')}

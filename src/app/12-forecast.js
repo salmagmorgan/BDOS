@@ -152,6 +152,6 @@ function mountForecastChart(){
       {label:'Total Value', data:quarters.map(q=>map[q].value), backgroundColor:'rgba(108,104,214,0.22)', borderRadius:4},
       {label:'Weighted Value', data:quarters.map(q=>map[q].weighted), backgroundColor:'#6C68D6', borderRadius:4},
     ]},
-    options: baseChartOptions({ scales:{x:{grid:{display:false},ticks:{color:CHART_TEXT}},y:{grid:{color:CHART_GRID},ticks:{color:CHART_TEXT,callback:v=>fmtMoney(v)}}} })
+    options: baseChartOptions({ scales:{x:{grid:{display:false},ticks:{color:chartText()}},y:{grid:{color:chartGrid()},ticks:{color:chartText(),callback:v=>fmtMoney(v)}}} })
   });
 }

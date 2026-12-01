@@ -12,8 +12,10 @@ function renderDashboard(){
   const highPotential = highPotentialPending();
   const activeProposals = pendingProps.length;
 
+  const collapsed = uiPref('heroCollapsed');
   const hero = `
-  <div class="hero-banner">
+  <div class="hero-banner ${collapsed?'collapsed':''}">
+    <button class="hero-toggle" onclick="toggleHero()" aria-expanded="${!collapsed}" title="${collapsed?'Show':'Hide'} the summary">${collapsed?'Show summary ▾':'Hide summary ▴'}</button>
     <div class="hero-inner">
       <img class="hero-logo" src="${BDOS_ASSETS.heroLogo}" alt="The Board Consulting">
       <div class="hero-copy">
@@ -22,7 +24,7 @@ function renderDashboard(){
         <div class="hero-tagline">Insights . Strategy . Impact</div>
       </div>
       <div class="hero-stats">
-        <div class="hero-stat" ${tipAttr(CURRENT_YEAR()+' target progress', [['Won so far', fmtMoney(heroWonVal)],['Target', heroTarget?fmtMoney(heroTarget):'not set'],['Reached', heroTarget?Math.round(heroWonVal/heroTarget*100)+'%':'—'],['Still to win', heroTarget?fmtMoney(Math.max(0,heroTarget-heroWonVal)):'—']], 'Won revenue (commissioned proposals plus manual inputs, or the official year-end total for a closed year) against the company target.')}><div class="hero-stat-value">${fmtMoney(heroWonVal)}<span style="font-size:14px;color:var(--text-3);"> / ${heroTarget?fmtMoney(heroTarget):'—'}</span></div><div class="hero-stat-label">${CURRENT_YEAR()} Target Progress</div></div>
+        ${showCompanyTarget() ? `<div class="hero-stat" ${tipAttr(CURRENT_YEAR()+' target progress', [['Won so far', fmtMoney(heroWonVal)],['Target', heroTarget?fmtMoney(heroTarget):'not set'],['Reached', heroTarget?Math.round(heroWonVal/heroTarget*100)+'%':'—'],['Still to win', heroTarget?fmtMoney(Math.max(0,heroTarget-heroWonVal)):'—']], 'Won revenue (commissioned proposals plus manual inputs, or the official year-end total for a closed year) against the company target.')}><div class="hero-stat-value">${fmtMoney(heroWonVal)}<span style="font-size:14px;color:var(--text-3);"> / ${heroTarget?fmtMoney(heroTarget):'—'}</span></div><div class="hero-stat-label">${CURRENT_YEAR()} Target Progress</div></div>` : `<div class="hero-stat" ${tipAttr('Won in '+CURRENT_YEAR(), [['Won so far', fmtMoney(heroWonVal)]], 'Won revenue: commissioned proposals plus manual inputs, or the official year-end total for a closed year.')}><div class="hero-stat-value">${fmtMoney(heroWonVal)}</div><div class="hero-stat-label">Won in ${CURRENT_YEAR()}</div></div>`}
         <div class="hero-stat" ${tipAttr('Hit rate — '+CURRENT_YEAR(), [['Proposals sent', hs.sent],['Commissioned (won)', hs.won],['Lost', hs.lost],['Still pending', hs.pending],['Volume hit rate', hs.vol==null?'—':hs.vol+'%  ('+hs.won+' of '+hs.sent+')'],['Value hit rate', hs.val==null?'—':hs.val+'%  ('+fmtMoney(hs.wonVal)+' of '+fmtMoney(hs.sentVal)+')']], 'Hit rate = commissioned proposals ÷ all proposals sent. Volume counts proposals; value uses their £ fee. Pending proposals count as not won yet.')}><div class="hero-stat-value">${hs.vol===null?'—':hs.vol+'%'}<span style="font-size:14px;color:var(--text-3);"> / ${hs.val===null?'—':hs.val+'%'}</span></div><div class="hero-stat-label">Hit Rate · Volume / Value</div></div>
         <div class="hero-stat" ${tipAttr('Proposals this year', [['Total logged', allProps.length],['Won', wonProps],['Lost', lostProps],['Pending', pendingProps.length]], 'Every proposal logged from January to date, whatever its outcome.')}><div class="hero-stat-value">${allProps.length}</div><div class="hero-stat-label">Proposals — Jan to Date</div></div>
       </div>
@@ -241,7 +243,7 @@ function renderDashboard(){
 
   return `
     ${hero}
-    ${targetPanel}
+    ${showCompanyTarget() ? targetPanel : ''}
     <div class="grid-2">
       <div>
         ${kpis}
@@ -696,3 +698,19 @@ function mountDashboardGauge(){
     }
   });
 }
+
+/* ---------- Executive Center options ---------- */
+// The Company Target panel (and the target in the summary banner) is hidden for everyone until an
+// owner or editor turns it back on in Settings. Stored with the workspace, so it is the same for all.
+function showCompanyTarget(){ return !!(state.dashboardPrefs && state.dashboardPrefs.showCompanyTarget); }
+function setShowCompanyTarget(on){
+  state.dashboardPrefs = Object.assign({}, state.dashboardPrefs, {showCompanyTarget: !!on});
+  saveKey('bdos:dashboardPrefs', state.dashboardPrefs);
+  logActivity('update', `Company Target on the Executive Center ${on?'shown':'hidden'}`);
+  render();
+  showToast(on ? 'Company Target is shown on the Executive Center' : 'Company Target is hidden on the Executive Center');
+}
+// Per-person display choices (collapsed summary, theme), kept in this browser.
+function uiPref(k){ try{ return JSON.parse(localStorage.getItem('bdos-ui:'+k)); }catch(e){ return null; } }
+function setUiPref(k, v){ try{ localStorage.setItem('bdos-ui:'+k, JSON.stringify(v)); }catch(e){} }
+function toggleHero(){ setUiPref('heroCollapsed', !uiPref('heroCollapsed')); render(); }

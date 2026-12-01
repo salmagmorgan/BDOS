@@ -143,7 +143,7 @@ const BDOS_STORE = (function(){
 })();
 
 // The parts of `state` that live in the shared workspace, each saved under 'bdos:'+name.
-const BDOS_SYNCED_FIELDS = ['opportunities','proposals','team','activity','yearTargets','activeYear','manualInputs','prepItems','contacts','initiatives','meetings','reports','highPotentialThreshold','yearActuals'];
+const BDOS_SYNCED_FIELDS = ['opportunities','proposals','team','activity','yearTargets','activeYear','manualInputs','prepItems','contacts','initiatives','meetings','reports','dashboardPrefs','highPotentialThreshold','yearActuals'];
 let _bdosRemotePending = false;
 function bdosApplyRemote(key, value){
   const field = key.slice(5);

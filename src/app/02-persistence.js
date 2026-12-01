@@ -56,6 +56,7 @@ async function loadAll(){
   state.contacts = await loadKey('bdos:contacts', []);
   state.initiatives = await loadKey('bdos:initiatives', []);
   state.meetings = await loadKey('bdos:meetings', []);
+  state.dashboardPrefs = await loadKey('bdos:dashboardPrefs', {showCompanyTarget:false});
   state.reports = await loadKey('bdos:reports', []);
   state.draftReport = null;
   state.highPotentialThreshold = await loadKey('bdos:highPotentialThreshold', 1000000);

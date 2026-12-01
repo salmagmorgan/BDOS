@@ -596,15 +596,15 @@ function groupWinRate(list, key){
   });
   return groups;
 }
-const CHART_GRID = 'rgba(255,255,255,0.07)';
-const CHART_TEXT = '#8189AC';
+const chartGrid = () => currentTheme()==='light' ? 'rgba(26,26,46,0.08)' : 'rgba(255,255,255,0.07)';
+const chartText = () => currentTheme()==='light' ? '#6B7090' : '#8189AC';
 function baseChartOptions(extra){
   return Object.assign({
     responsive:true, maintainAspectRatio:false,
-    plugins:{ legend:{labels:{color:CHART_TEXT, font:{size:11}}} },
+    plugins:{ legend:{labels:{color:chartText(), font:{size:11}}} },
     scales:{
-      x:{ grid:{color:CHART_GRID}, ticks:{color:CHART_TEXT, font:{size:10.5}} },
-      y:{ grid:{color:CHART_GRID}, ticks:{color:CHART_TEXT, font:{size:10.5}}, beginAtZero:true }
+      x:{ grid:{color:chartGrid()}, ticks:{color:chartText(), font:{size:10.5}} },
+      y:{ grid:{color:chartGrid()}, ticks:{color:chartText(), font:{size:10.5}}, beginAtZero:true }
     }
   }, extra||{});
 }
