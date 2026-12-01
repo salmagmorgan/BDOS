@@ -55,6 +55,12 @@ test('text people type is shown as text, never run as code', async ({ page }) =>
       milestones: [{ id: 'm1', title: pay('ms.title'), owner: pay('ms.owner'), due: '2026-03-01', done: false }],
       notesLog: [{ id: 'n1', ts: 1764000000000, author: pay('note.author'), text: pay('note.text') }] }],
     'bdos:prepItems': [{ id: 'p1', name: pay('prep.name'), client: pay('prep.client'), owner: pay('prep.owner'), sector: 'Other', serviceLine: 'Consulting', dueDate: '2026-01-01', notes: pay('prep.notes') }],
+    'bdos:meetings': [
+      { id: 'mt1', date: '2026-11-17', createdAt: 1, attendees: pay('meet.attendees'), notes: pay('meet.notes'), decisions: pay('meet.decisions'), createdBy: pay('meet.by'),
+        items: [{ id: 'mi1', oppId: 'opp_2024_1', name: pay('meetitem.name'), client: pay('meetitem.client'), owner: pay('meetitem.owner'), snap: { stage: 'Submitted', value: 5, probability: 50 }, discussion: pay('meetitem.discussion'), nextSteps: [{ id: 'ns1', text: pay('step.text'), owner: pay('step.owner'), due: '2026-11-20', done: false }] }] },
+      { id: 'mt2', date: '2026-12-01', createdAt: 2, attendees: '', notes: '', decisions: '',
+        items: [{ id: 'mi2', oppId: 'opp_2024_1', name: pay('meetitem2.name'), client: '', owner: '', snap: { stage: 'Won', value: 9, probability: 100 }, discussion: pay('meetitem2.discussion'), nextSteps: [{ id: 'ns2', text: pay('step2.text'), owner: '', due: '', done: true, carried: true }] }] },
+    ],
     'bdos:manualInputs': [{ id: 'm1', kind: 'one-off', desc: pay('manual.desc'), value: 1000, serviceLine: 'Consulting', date: '2026-03-01' }],
   };
   await page.addInitScript((d) => {
@@ -75,7 +81,8 @@ test('text people type is shown as text, never run as code', async ({ page }) =>
     'openFeesModal(state.proposals[0].id)', 'openPhasingModal(state.opportunities[0].id)', 'openTargetBreakdownModal("All")',
     'openManualInputModal()', 'openStartYearModal()', '(state.search="X", state.searchOpen=true, renderTopbar())', 'openCopilot()',
     'openInitiativeView("i1")', 'openInitiativeModal("i1")', 'shareInitiative("i1")', 'sharePrepItem("p1")', 'sharePrepQueue()',
-    '(setView("historical"), openHistoricalCompare())', '(setView("historical"), openHistoricalCompare(), setCmp("by","client"))',
+    '(setView("historical"), openHistoricalCompare())',
+    '(setView("meetings"), openMeeting("mt2"))', 'openMeetingCompare("mt2","mt1")', 'shareMeeting("mt2")', '(setView("meetings"), closeMeeting())', 'openNewMeetingModal()', 'openAddMeetingItemModal("mt2")', '(setView("historical"), openHistoricalCompare(), setCmp("by","client"))',
   ];
   for (const js of actions) {
     await page.evaluate(js);
@@ -98,7 +105,23 @@ test('text people type is shown as text, never run as code', async ({ page }) =>
     return out;
   });
   if (/<img src=x/.test(await page.evaluate(() => buildInitiativesReportHTML(['i1'])))) exportLeaks.push('initiative report');
+  if (/<img src=x/.test(await page.evaluate(() => meetingReportHTML(meetingById('mt2')) + meetingReportHTML(meetingById('mt2'), 'mt1')))) exportLeaks.push('meeting report');
   await page.waitForTimeout(200);
   expect(exportLeaks).toEqual([]);
   expect(await page.evaluate(() => window.__xss || [])).toEqual([]);
+});
+
+test('a BDOS server that is not set up says so instead of quietly keeping data in the browser', async ({ page }) => {
+  await page.route('**/api/session', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'BDOS is not configured yet: DATABASE_URL is not set.' }) }));
+  await page.goto('/');
+  await expect(page.locator('#view-root')).toContainText('BDOS is not set up on this server yet');
+  await expect(page.locator('#view-root')).toContainText('DATABASE_URL is not set');
+  await expect(page.locator('#who-name')).toHaveCount(0);
+});
+
+test('Team Access is listed and explains how to turn it on when there is no server', async ({ page }) => {
+  await enter(page);
+  await page.locator('.nav-item', { hasText: 'Team Access' }).click();
+  await expect(page.locator('#view-root')).toContainText('Team Access is off in this copy');
+  await expect(page.locator('#view-root')).toContainText('BDOS_SETUP_PASSWORD');
 });

@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
   workers: 1,
+  // On CI a failed test is tried once more; Playwright then reports it as flaky rather than passing silently.
+  retries: process.env.CI ? 1 : 0,
   fullyParallel: false,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {

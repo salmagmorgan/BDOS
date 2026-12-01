@@ -1,6 +1,7 @@
 // Initiatives (plan, steps, milestones, notes, export), Historical compare, and Outlook sharing,
 // run against the server (file store) and the Vercel function (Postgres).
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
 import { signIn, settled, serverValue, trackErrors } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
@@ -174,4 +175,128 @@ test('team members carry an email address used for sharing', async ({ page }) =>
   await settled(page);
   expect(await page.evaluate(() => teamEmail('Hazem Hamdy'))).toBe('hazem.hamdy@theboardconsulting.com');
   await expect(page.locator('#view-root')).toContainText('hazem.hamdy@theboardconsulting.com');
+});
+
+test('Performance & Analytics exports a report and an Excel file of the numbers', async ({ page }) => {
+  await signIn(page);
+  await page.evaluate(() => setView('analytics'));
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Export report' }).click();
+  const report = await popup;
+  await expect(report.locator('h1')).toContainText('Performance & Analytics');
+  await expect(report.locator('body')).toContainText('Hit Rate Analysis');
+  expect(await report.locator('button, select').count()).toBe(0);
+  await report.close();
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Excel' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^BDOS_Analytics_\d{4}\.xlsx$/);
+  const XLSX = await import('xlsx');
+  const wb = XLSX.read(fs.readFileSync(await file.path()));
+  expect(wb.SheetNames).toEqual(['Hit rate by year', 'Departments', 'Revenue by department', 'Sectors', 'Seasonality by month', 'Seasonality by quarter', 'Countries']);
+  const years = XLSX.utils.sheet_to_json(wb.Sheets['Hit rate by year']);
+  expect(years.map((r) => r.Year)).toEqual(expect.arrayContaining([2024, 2025]));
+});
+
+test('BD updates meetings: notes and next steps, carried over and compared with the previous meeting', async ({ page, browser }) => {
+  const errors = trackErrors(page);
+  await signIn(page, { name: 'Mostafa Serag' });
+  await page.locator('.nav-item', { hasText: 'BD Updates Meeting' }).click();
+  await page.getByRole('button', { name: 'New meeting' }).first().click();
+  await page.fill('#mt-date', '2026-11-17');
+  await page.fill('#mt-attendees', 'Mostafa Serag, Youssef Ottuzbir');
+  const picked = await page.locator('.mt-pick:checked').count();
+  expect(picked).toBeGreaterThanOrEqual(5);
+  await page.getByRole('button', { name: 'Start meeting' }).click();
+  await expect(page.locator('#view-root')).toContainText('BD Updates Meeting — Nov 17, 2026');
+
+  const first = page.locator('#view-root .panel').nth(1);
+  const name = (await first.locator('.panel-title').innerText()).replace(/^1\. /, '');
+  await first.locator('textarea').fill('Client wants a revised scope; decision in December.');
+  await first.locator('textarea').blur();
+  await first.getByRole('button', { name: 'Add next step' }).click();
+  await page.locator('#view-root .panel').nth(1).getByLabel('Next step').fill('Send the revised scope');
+  await page.locator('#view-root .panel').nth(1).getByLabel('Next step').blur();
+  await page.locator('#view-root .panel').nth(1).getByLabel('By when').fill('2026-11-24');
+  await page.locator('#view-root .panel').nth(1).getByLabel('By when').blur();
+  await settled(page);
+
+  // Next meeting: the open step carries over and last meeting's notes sit beside the new ones.
+  await page.getByRole('button', { name: 'All meetings' }).click();
+  await expect(page.locator('#view-root')).toContainText('Send the revised scope');   // open next steps panel
+  await page.getByRole('button', { name: 'New meeting' }).first().click();
+  await page.fill('#mt-date', '2026-12-01');
+  await expect(page.locator('.modal')).toContainText('From last meeting');
+  await page.getByRole('button', { name: 'Start meeting' }).click();
+  const card = page.locator('#view-root .panel', { hasText: name }).first();
+  await expect(card).toContainText('Last meeting · Nov 17, 2026');
+  await expect(card).toContainText('Client wants a revised scope');
+  await expect(card.getByLabel('Next step')).toHaveValue('Send the revised scope');
+  await card.getByLabel('Done').check();
+  await settled(page);
+
+  await page.getByRole('button', { name: 'Compare with earlier meeting' }).click();
+  const cmp = page.locator('.modal');
+  await expect(cmp).toContainText('Nov 17, 2026');
+  await expect(cmp.locator('tr', { hasText: name })).toContainText('1/1 earlier steps done');
+
+  const html = await page.evaluate(() => { const m = meetingsSorted()[0]; return [meetingReportHTML(m), meetingReportHTML(m, meetingsSorted()[1].id)]; });
+  expect(html[0]).toContain('Send the revised scope');
+  expect(html[1]).toContain('Comparison with Nov 17, 2026');
+  expect(html[1]).toContain('Client wants a revised scope');
+  await page.evaluate(() => closeModal());
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Excel' }).click();
+  expect((await download).suggestedFilename()).toBe('BD_Meeting_2026-12-01.xlsx');
+
+  await page.getByRole('button', { name: '✉ Share via Outlook' }).click();
+  expect(await page.locator('#mail-to').inputValue()).toContain('mostafa.serag@theboardconsulting.com');
+  expect(await page.locator('#mail-body').inputValue()).toContain(name);
+  expect(errors).toEqual([]);
+
+  // Viewers can read and export, not edit.
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  const v = await ctx.newPage();
+  await signIn(v, { name: 'Viewer Vic', role: 'viewer' });
+  await v.evaluate(() => setView('meetings'));
+  await expect(v.getByRole('button', { name: 'New meeting' })).toHaveCount(0);
+  await v.locator('tr', { hasText: 'Dec 1, 2026' }).click();
+  await expect(v.locator('#view-root')).toContainText('Client wants a revised scope');
+  await expect(v.locator('#view-root textarea')).toHaveCount(0);
+  await expect(v.getByRole('button', { name: 'Export report' })).toBeVisible();
+  await ctx.close();
+});
+
+test('the refresh button brings in other people\'s changes straight away', async ({ page, browser }) => {
+  await signIn(page);
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  const other = await ctx.newPage();
+  await signIn(other, { name: 'Editor Two' });
+  await other.evaluate(() => { state.contacts.push({ id: 'c-refresh', name: 'Refreshed Contact', company: 'ACME' }); saveKey('bdos:contacts', state.contacts); logActivity('create', 'contact'); });
+  await settled(other);
+  await page.evaluate(() => setView('contacts'));
+  await expect(page.locator('#view-root')).not.toContainText('Refreshed Contact');
+  await page.locator('#refresh-btn').click();
+  await expect(page.locator('.toast')).toContainText('latest changes');
+  await expect(page.locator('#view-root')).toContainText('Refreshed Contact');
+  await page.locator('#refresh-btn').click();
+  await expect(page.locator('.toast')).toContainText('up to date');
+  await ctx.close();
+});
+
+test('the app can be installed with its own icon', async ({ page, request }) => {
+  await page.goto('/');
+  const href = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const manifest = await (await request.get(new URL(href, page.url()).toString())).json();
+  expect(manifest).toMatchObject({ short_name: 'BDOS', display: 'standalone' });
+  for (const icon of manifest.icons) {
+    const r = await request.get(new URL(icon.src, new URL(href, page.url())).toString());
+    expect(r.status(), icon.src).toBe(200);
+  }
+  const apple = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+  const r = await request.get(new URL(apple, page.url()).toString());
+  expect(r.status()).toBe(200);
+  expect(r.headers()['content-type']).toBe('image/png');
 });

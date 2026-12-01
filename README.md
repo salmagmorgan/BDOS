@@ -16,10 +16,16 @@ Added since the artifact:
 - BD Initiatives have a plan, steps and key milestones (each with dates and a responsible person), a log of dated notes, and export as a report (PDF) or to Excel.
 - Historical Business has a Compare years button: year against year by sector or by client, with sent, won and hit rate, and an Excel export.
 - Proposals to Prepare & Submit can be shared via Outlook, one proposal or the whole list. Team members have an email address in BD Calibers for this.
+- BD Updates Meeting (right under Executive Center): each meeting starts with the top-potential open proposals on the agenda. For each one the team writes discussion notes and next steps (who, by when, done). Open steps carry over to the next meeting, last meeting's notes sit beside this meeting's, and any meeting can be compared with an earlier one. Meetings export as a report (PDF), to Excel, or go out via Outlook.
+- Performance & Analytics exports as a report (PDF) or to Excel (the numbers behind every chart).
+- A refresh button at the top fetches the team's latest changes straight away.
+- BDOS installs as an app with its own icon: on iPhone, open it in Safari, tap Share, then Add to Home Screen; on a computer, use the install icon in Chrome or Edge's address bar (Safari on Mac: File, then Add to Dock). The icon is drawn by `scripts/icons/make-icons.mjs`.
 
 ## Deploying on Vercel with Neon
 
 You do this once, in the Vercel dashboard.
+
+If you already have a Vercel project (for example `bdos-tbc`) that was created by uploading the original artifact, it is not connected to this repository, so pushes here never reach it. Connect it: open the project, Settings, Git, Connect Git Repository, choose `salmagmorgan/BDOS`, branch `main`. Then do steps 2 to 6 below. Under Settings, Build and Deployment, the Framework Preset should read Vite (this repository's `vercel.json` sets the rest).
 
 1. In Vercel, choose Add New, then Project, and import the `salmagmorgan/BDOS` repository from GitHub. If it isn't listed, let Vercel's GitHub app see the repository (Vercel shows a link to adjust its GitHub permissions). Vercel reads `vercel.json`, so leave the build settings as they are.
 2. Before the first deploy, open Environment Variables and add `BDOS_SETUP_PASSWORD` (at least 10 characters; give it only to the owners). Add `ANTHROPIC_API_KEY` if you want AI answers in Copilot. Then deploy. The first deploy will show "BDOS is not configured yet" until the database is connected. That is expected.
