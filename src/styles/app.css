@@ -536,3 +536,14 @@ textarea{resize:vertical;min-height:70px;}
 .u-line.remove{border-left:3px solid var(--brick);} .u-line.restore{border-left:3px solid var(--teal);} .u-line.edit{border-left:3px solid var(--brass);}
 :root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
 html{scroll-padding-top:env(safe-area-inset-top,0px);}
+
+/* refresh button */
+.refresh-btn{width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;}
+.refresh-btn svg{width:17px;height:17px;}
+.refresh-btn.spinning svg{animation:bdosSpin .8s linear infinite;}
+@keyframes bdosSpin{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion: reduce){ .refresh-btn.spinning svg{animation:none;} }
+
+/* Key titles in the TBC red (a lighter tint of --brick, readable on the dark background) */
+:root{--title-red:#F2565A;}
+.page-title, .panel-title, .hero-title{color:var(--title-red);}

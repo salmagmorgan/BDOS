@@ -1,6 +1,7 @@
 /* ---------- Nav & Topbar ---------- */
 const NAV_ITEMS = [
   {id:'dashboard', label:'Executive Center', icon:'dashboard', section:'main'},
+  {id:'meetings', label:'BD Updates Meeting', icon:'meeting', section:'main'},
   {id:'pipeline', label:'Opportunity Pipeline', icon:'pipeline', section:'main'},
   {id:'prep', label:'Proposals to Prepare & Submit', icon:'prep', section:'main'},
   {id:'team', label:'BD Calibers', icon:'team', section:'main'},
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
 const PAGE_META = {
   dashboard:{title:'Business Development Executive Center', sub:'Real-time view of business development performance'},
   pipeline:{title:'Opportunity Pipeline', sub:()=>`Every active ${CURRENT_YEAR()} pursuit, tracked end to end`},
+  meetings:{title:'BD Updates Meeting', sub:'Top potential proposals, next steps and notes, meeting by meeting'},
   prep:{title:'Proposals to Prepare & Submit', sub:'Not yet submitted, or missing an owner — with who has room to take it'},
   library:{title:'Proposal Library', sub:()=>`The institutional memory of every ${CURRENT_YEAR()} proposal submitted`},
   analytics:{title:'Performance & Analytics', sub:'Hit rate, country, department and seasonality analysis'},
@@ -40,7 +42,8 @@ const PAGE_META = {
 function renderNav(){
   const nav = document.getElementById('nav');
   let prevSection = 'main';
-  nav.innerHTML = NAV_ITEMS.filter(item=>!item.ownerOnly || isOwner()).map(item=>{
+  // Team Access is hidden only from signed-in non-owners; without the server it explains how to turn it on.
+  nav.innerHTML = NAV_ITEMS.filter(item=>!item.ownerOnly || isOwner() || BDOS_STORE.mode!=='server').map(item=>{
     let count = '';
     if(item.id==='prep') count = prepQueue().length + (state.prepItems||[]).length;
     if(item.id==='team') count = state.team.filter(t=>t.tier==='core').length;
@@ -71,6 +74,7 @@ function renderTopbar(){
       ${searchDropdownHTML()}
     </div>
     <div class="topbar-actions">
+      <button class="btn btn-ghost btn-sm refresh-btn" id="refresh-btn" onclick="refreshData()" title="Refresh: get the team's latest changes" aria-label="Refresh">${ICONS.refresh}</button>
       ${yearChipHTML()}
       ${canEdit()&&state.view==='pipeline'?`<button class="btn btn-primary" onclick="openOppModal()">${ICONS.plus} New Proposal</button>`:''}
       ${canEdit()&&state.view==='prep'?`<button class="btn btn-primary" onclick="openPrepItemModal()">${ICONS.plus} Add Proposal in Preparation</button>`:''}
@@ -179,7 +183,7 @@ function onGlobalSearchOld(v){
   }
 }
 
-function setView(v){ if(v!==state.view) state.historicalCompare = false; state.view = v; state.search=''; state.searchOpen=false; state.yearMenuOpen=false; render(); }
+function setView(v){ if(v!==state.view){ state.historicalCompare = false; state.meetingId = null; } state.view = v; state.search=''; state.searchOpen=false; state.yearMenuOpen=false; render(); }
 function toggleYearMenu(e){ if(e) e.stopPropagation(); state.yearMenuOpen = !state.yearMenuOpen; renderTopbar(); }
 function selectYear(y){ state.yearMenuOpen = false; if(Number(y)===CURRENT_YEAR()){ renderTopbar(); return; } switchActiveYear(y); }
 function yearChipHTML(){
@@ -200,6 +204,7 @@ function render(){
   if(state.view==='dashboard') root.innerHTML = renderDashboard();
   else if(state.view==='pipeline') root.innerHTML = renderPipeline();
   else if(state.view==='prep') root.innerHTML = renderPrep();
+  else if(state.view==='meetings') root.innerHTML = renderMeetings();
   else if(state.view==='library') root.innerHTML = renderLibrary();
   else if(state.view==='analytics') root.innerHTML = renderAnalytics();
   else if(state.view==='team') root.innerHTML = renderTeam();
@@ -221,4 +226,36 @@ function render(){
     if(state.view==='analytics') mountAnalyticsCharts();
     if(state.view==='forecast') mountForecastChart();
   });
+}
+
+/* ---------- Refresh (top bar) ---------- */
+// Fetches everyone's latest changes now instead of waiting for the next automatic check.
+let _refreshing = false;
+async function refreshData(){
+  if(_refreshing) return;
+  _refreshing = true;
+  const btn = document.getElementById('refresh-btn'); if(btn) btn.classList.add('spinning');
+  try{
+    if(BDOS_STORE.mode==='server'){
+      const pending = Object.values(BDOS_STORE.queues);
+      if(pending.length) await Promise.allSettled(pending);       // finish saving this person's changes first
+      const changed = await BDOS_STORE.pull();
+      _bdosRemotePending = false;
+      _undoSnap = undoTake();
+      if(state.view==='access') state.accessUsers = null;
+      render();
+      showToast(changed.length ? `Updated with the team's latest changes (${changed.map(k=>UNDO_AREA[k.slice(5)]||k.slice(5)).join(', ')})` : 'Everything is up to date');
+    } else {
+      await loadAll();
+      _undoSnap = undoTake();
+      render();
+      showToast('Reloaded');
+    }
+  }catch(e){
+    console.error('refresh failed', e);
+    showToast('Could not refresh — check your connection and try again');
+  }finally{
+    _refreshing = false;
+    const b = document.getElementById('refresh-btn'); if(b) b.classList.remove('spinning');
+  }
 }

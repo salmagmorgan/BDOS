@@ -361,7 +361,64 @@ function renderAnalytics(){
   const cur = CURRENT_YEAR();
   const note = state.opportunities.length && !state.opportunities.some(o=>oppYear(o)===cur)
     ? `<div class="panel" style="padding:12px 18px;margin-bottom:14px;font-size:12.5px;color:var(--text-2);line-height:1.5;"><b style="color:var(--text-1);">No ${cur} proposals logged yet.</b> The charts that focus on a single year are showing ${analyticsFocusYear()}, the latest year with data; they switch to ${cur} as soon as it has proposals. Trend, seasonality and year-by-year charts always cover every year.</div>` : '';
-  return note + renderAnalyticsBody();
+  const bar = state.opportunities.length ? `<div class="filter-bar" style="justify-content:flex-end;gap:8px;">
+    <span style="font-size:12px;color:var(--text-3);margin-right:auto;">Exports follow the year, country and chart choices below.</span>
+    <button class="btn btn-ghost btn-sm" onclick="exportAnalyticsPDF()" title="This page as a report, ready to print or save as PDF">Export report</button>
+    <button class="btn btn-ghost btn-sm" onclick="exportAnalyticsExcel()" title="The numbers behind every chart">Excel</button>
+  </div>` : '';
+  return bar + note + renderAnalyticsBody();
+}
+
+/* ---------- export ---------- */
+// PDF: the page as you see it (same charts and colours), without the buttons, in a print window.
+function exportAnalyticsPDF(){
+  const root = document.getElementById('view-root');
+  if(!root) return;
+  const clone = root.cloneNode(true);
+  clone.querySelectorAll('button, .filter-bar, select, input, .chip:not(.active)').forEach(el=>el.remove());
+  const styles = [...document.querySelectorAll('link[rel="stylesheet"]')].map(l=>`<link rel="stylesheet" href="${esc(l.href)}">`).join('')
+    + [...document.querySelectorAll('style')].map(s=>`<style>${s.textContent}</style>`).join('');
+  const title = `Performance & Analytics — ${analyticsFocusYear()}`;
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title>${styles}
+    <style>*{cursor:auto !important;-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}
+      body{background:#0A0D18 !important;padding:28px 32px;min-height:auto;} .panel,.kpi-card,.hero-banner{animation:none !important;box-shadow:none !important;break-inside:avoid;}
+      .rep-head{color:#F3F5FC;font-family:var(--font-display);margin-bottom:18px;} .rep-head h1{font-size:24px;margin:0 0 4px;} .rep-head div{color:#AEB6D4;font-size:12px;}
+      @page{size:A4 landscape;margin:10mm;}</style></head>
+    <body><div class="rep-head"><h1>${esc(title)}</h1><div>The Board Consulting · Business Development · exported ${fmtDate(new Date().toISOString().slice(0,10))} by ${esc(state.currentUser||'')}</div></div>${clone.innerHTML}</body></html>`;
+  let win = null; try{ win = window.open('', '_blank'); }catch(e){ win = null; }
+  if(!win){
+    bdosSaveFile(`BDOS_Analytics_${analyticsFocusYear()}.html`, html).then(ok=>{ if(ok) showToast('Saved a print-ready file — open it and choose Print → Save as PDF'); });
+    return;
+  }
+  win.document.write(html);
+  win.document.close();
+  let printed = false;
+  const go = ()=>{ if(printed) return; printed = true; win.focus(); win.print(); };
+  win.addEventListener('load', ()=>setTimeout(go, 150));
+  setTimeout(go, 1500);
+  logActivity('update', `Performance & Analytics exported as a report`);
+}
+// Excel: the numbers behind every chart, one sheet each.
+function exportAnalyticsExcel(){
+  const focus = analyticsFocusYear();
+  const period = state.analyticsCountryPeriod || String(focus);
+  const exEgy = !!state.analyticsExcludeEgypt;
+  const pct = v => v==null ? '' : v;
+  const wb = XLSX.utils.book_new();
+  const add = (rows, name) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{}]), name);
+  add(hitRateByYear().map(y=>({Year:y.year, 'Proposals sent':y.sent, Won:y.won, Lost:y.lost, Pending:y.pending, 'Value sent':Math.round(y.sentVal), 'Value won':Math.round(y.wonVal), 'Hit rate by number %':pct(y.vol), 'Hit rate by value %':pct(y.val)})), 'Hit rate by year');
+  add(deptOutcomes(focus).map(d=>({Department:d.dept, Year:focus, 'Proposals sent':d.total, Won:d.won, Lost:d.lost, Pending:d.pending, 'Value sent':Math.round(d.sentVal), 'Value won':Math.round(d.wonVal)})), 'Departments');
+  const off = deptWonByYear(focus);
+  add([{Year:focus, Consulting:Math.round(off.consulting||0), Pulse:Math.round(off.pulse||0), Source: off.official ? 'Official year-end totals' : 'Won proposals in BDOS'}], 'Revenue by department');
+  const sectors = {};
+  state.opportunities.filter(o=>oppYear(o)===focus).forEach(o=>{ (sectors[o.sector||'Other'] = sectors[o.sector||'Other'] || []).push(o); });
+  add(Object.entries(sectors).map(([s, list])=>{ const h = hitStats(list); return {Sector:s, Year:focus, 'Proposals sent':h.sent, Won:h.won, Lost:h.lost, 'Value sent':Math.round(h.sentVal), 'Value won':Math.round(h.wonVal), 'Hit rate by number %':pct(h.vol), 'Hit rate by value %':pct(h.val)}; }).sort((a,b)=>b['Proposals sent']-a['Proposals sent']), 'Sectors');
+  add(seasonalityData('month').map(m=>({Month:m.label, 'Average won per year':Math.round(m.avgWon), 'Proposals sent (all years)':m.sent, Won:m.won, Lost:m.lost, 'Hit rate by number %':pct(m.hitRate), 'Hit rate by value %':pct(m.hitRateVal)})), 'Seasonality by month');
+  add(seasonalityData('quarter').map(m=>({Quarter:m.label, 'Average won per year':Math.round(m.avgWon), 'Proposals sent (all years)':m.sent, Won:m.won, Lost:m.lost, 'Hit rate by number %':pct(m.hitRate), 'Hit rate by value %':pct(m.hitRateVal)})), 'Seasonality by quarter');
+  add(countryRows(period, exEgy).map(c=>({Country:c.country, Period:period==='All'?'All years':period, 'Proposals sent':c.deals, Won:c.won, Lost:c.lost, Pending:c.pending, 'Value sent':Math.round(c.sentVal), 'Value won':Math.round(c.wonValue), 'Hit rate by number %':pct(c.vol), 'Hit rate by value %':pct(c.val)})), 'Countries');
+  const out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+  bdosSaveFile(`BDOS_Analytics_${focus}.xlsx`, new Blob([out], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  logActivity('update', `Performance & Analytics exported to Excel`);
 }
 function renderAnalyticsBody(){
   if(!state.opportunities.length){

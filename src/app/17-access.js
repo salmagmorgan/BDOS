@@ -13,7 +13,18 @@ async function loadAccessUsers(){
 }
 
 function renderAccess(){
-  if(BDOS_STORE.mode!=='server') return emptyState('team','Team Access needs the BDOS server','Personal sign-in and access control work when BDOS runs on Vercel or with npm start. In this copy, data stays in each browser.', null, null);
+  if(BDOS_STORE.mode!=='server') return `<div class="panel" style="max-width:760px;">
+    <div class="panel-title">Team Access is off in this copy</div>
+    <div style="font-size:13px;color:var(--text-2);line-height:1.7;margin-top:8px;">
+      This copy of BDOS is running without its server, so data stays in this browser and everyone picks their own name and role (the sidebar says <b>Saved in this browser</b>). Personal sign-in and access control switch on when BDOS runs on its server with the database:
+      <ol style="margin:10px 0 0 18px;padding:0;">
+        <li>In the Vercel project, Settings → Environment Variables: add <b>BDOS_SETUP_PASSWORD</b>.</li>
+        <li>Storage → Create Database → <b>Neon</b>, connected to Production.</li>
+        <li>Redeploy, open the site, and sign in with your work email. Mostafa and Youssef are owners; the first time, BDOS asks them for the setup password.</li>
+        <li>Then Team Access appears here, for owners only: add people as Owner, Editor or Viewer.</li>
+      </ol>
+    </div>
+  </div>`;
   if(!isOwner()) return emptyState('team','Only owners manage access','Ask an owner (for example Mostafa or Youssef) if you need different access.', null, null);
   if(!state.accessUsers && !state.accessLoading) loadAccessUsers();
   if(!state.accessUsers) return `<div class="empty" style="padding-top:80px;"><div class="empty-sub">${state.accessError ? esc(state.accessError) : 'Loading…'}</div></div>`;
