@@ -1,0 +1,30 @@
+import { defineConfig } from '@playwright/test';
+
+// End-to-end tests run against the production build (`npm run build` first):
+//   • the BDOS server on port 8123, with a fresh data folder and test passwords
+//   • the static build on port 4174 (no server: data stays in the browser)
+export default defineConfig({
+  testDir: 'tests/e2e',
+  timeout: 60_000,
+  workers: 1,
+  fullyParallel: false,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    viewport: { width: 1440, height: 900 },
+    trace: 'off',
+  },
+  webServer: [
+    {
+      command: 'node tests/e2e/start-server.js',
+      url: 'http://127.0.0.1:8123/api/health',
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+    {
+      command: 'npx vite preview --port 4174 --strictPort --host 127.0.0.1',
+      url: 'http://127.0.0.1:4174/',
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+  ],
+});
