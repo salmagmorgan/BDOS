@@ -1,0 +1,138 @@
+[
+ {
+  "id": "team_core_0",
+  "name": "Mostafa Serag",
+  "role": "BD Team",
+  "capacity": 10,
+  "notes": "66 proposals on record.",
+  "tier": "core"
+ },
+ {
+  "id": "team_core_1",
+  "name": "Youssef Ottuzbir",
+  "role": "BD Team",
+  "capacity": 10,
+  "notes": "81 proposals on record.",
+  "tier": "core"
+ },
+ {
+  "id": "team_core_3",
+  "name": "Hazem Hamdy",
+  "role": "BD Team",
+  "capacity": 6,
+  "notes": "14 proposals on record.",
+  "tier": "core"
+ },
+ {
+  "id": "team_core_4",
+  "name": "Roshan Hassan",
+  "role": "BD Team",
+  "capacity": 5,
+  "notes": "3 proposals on record.",
+  "tier": "core"
+ },
+ {
+  "id": "team_support_5",
+  "name": "Sabrine",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "2 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_support_6",
+  "name": "Laila Moussa",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "1 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_support_7",
+  "name": "Alia El Mistikawy",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "1 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_support_8",
+  "name": "Heba Nader",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "3 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_support_9",
+  "name": "Seif Tohamy",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "2 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_support_10",
+  "name": "Rana Hatem",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "1 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_support_11",
+  "name": "Mariam Zoghby",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "2 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_support_12",
+  "name": "Nadine Haytham",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "1 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_seed_13",
+  "name": "Zeina Zafer",
+  "role": "BD Team",
+  "capacity": 10,
+  "notes": "161 proposals on record.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_seed_15",
+  "name": "May Walid",
+  "role": "BD Team",
+  "capacity": 6,
+  "notes": "37 proposals on record.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_seed_16",
+  "name": "Salma Morgan",
+  "role": "BD Team",
+  "capacity": 6,
+  "notes": "6 proposals on record.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_seed_17",
+  "name": "Hania Mohamed",
+  "role": "Consulting Support",
+  "capacity": 4,
+  "notes": "1 proposals on record. Supporting caliber, not a lead BD executive.",
+  "tier": "supporting"
+ },
+ {
+  "id": "team_seed_18",
+  "name": "Ramy El Agamy",
+  "role": "BD Team",
+  "capacity": 6,
+  "notes": "2 proposals on record.",
+  "tier": "supporting"
+ }
+]

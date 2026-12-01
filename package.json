@@ -1,0 +1,32 @@
+{
+  "name": "bdos",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BDOS: Business Development Excellence Operating System (The Board Consulting)",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:server": "node server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm test && npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "chart.js": "^4.6.2",
+    "jszip": "^3.10.2",
+    "pdfjs-dist": "^4.10.38",
+    "pptxgenjs": "3.12.0",
+    "xlsx": "npm:@e965/xlsx@^0.20.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "acorn": "^8.19.0",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  }
+}

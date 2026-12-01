@@ -1,0 +1,397 @@
+/* ===================== PIPELINE ===================== */
+function filteredOpps(){
+  let list = currentYearOpps();
+  const f = state.pipelineFilters;
+  if(f.stage!=='All') list = list.filter(o=>o.stage===f.stage);
+  if(f.sector!=='All') list = list.filter(o=>o.sector===f.sector);
+  if(f.owner!=='All') list = list.filter(o=>o.owner===f.owner);
+  if(f.serviceLine!=='All') list = list.filter(o=>o.serviceLine===f.serviceLine);
+  if(f.potential!=='All') list = list.filter(o=>nearestProbLevel(o.probability||STAGE_PROB[o.stage]||0)===f.potential);
+  if(hasSearch()) list = list.filter(o=>searchMatches(oppHay(o)));
+  return list;
+}
+
+function olderPendingBanner(){
+  const cur = CURRENT_YEAR(), prev = cur-1;
+  const n = state.opportunities.filter(o=>oppYear(o)===prev && OPEN_STAGES.includes(o.stage)).length;
+  if(!n) return '';
+  return `<div class="panel" style="padding:12px 18px;margin-bottom:14px;display:flex;align-items:center;gap:16px;"><div style="flex:1;font-size:12.5px;color:var(--text-2);line-height:1.5;"><b style="color:var(--text-1);">${n} proposal${n===1?'':'s'} sent in ${prev} ${n===1?'is':'are'} still pending.</b> They stay in ${prev}; update them there. If you win one in ${cur}, set its expected close date to ${cur} so the revenue counts toward ${cur}.</div><button class="btn btn-ghost btn-sm" onclick="selectYear(${prev})">View ${prev}</button></div>`;
+}
+function renderPipeline(){ return olderPendingBanner() + renderPipelineBody(); }
+function renderPipelineBody(){
+  const list = filteredOpps();
+  const f = state.pipelineFilters;
+
+  const allOpps = currentYearOpps();
+  const deptColor = {
+    'Consulting':'var(--brass)',
+    'Pulse':'#9F9AE3',
+    'Cross-Practice':'#811A1B',
+  };
+  const deptCards = [{key:'All', label:'Total'}, ...SERVICE_LINES.map(s=>({key:s,label:s}))].map(d=>{
+    const items = d.key==='All' ? allOpps : allOpps.filter(o=>o.serviceLine===d.key);
+    const val = items.reduce((s,o)=>s+(Number(o.value)||0),0);
+    const active = f.serviceLine===d.key || (d.key==='All' && f.serviceLine==='All');
+    const color = d.key==='All' ? 'var(--line-bright)' : (deptColor[d.key]||'var(--text-1)');
+    return `<div class="kpi-card" style="padding:14px 16px 14px 20px;cursor:pointer;position:relative;border-left:4px solid ${color};${active?'box-shadow:0 0 0 2px '+(d.key==='All'?'var(--text-1)':color)+' inset;':''}" onclick="setPipelineFilter('serviceLine','${d.key}')">
+      ${d.key!=='All' ? `<button class="btn-icon-add" title="New ${esc(d.label)} proposal" onclick="event.stopPropagation();openOppModal(null,'${d.key}')" style="position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:6px;border:1px solid ${color};color:${color};background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">${ICONS.plus}</button>` : ''}
+      <div class="kpi-label" style="margin-bottom:6px;">${esc(d.label)}</div>
+      <div style="font-family:var(--font-display);font-size:20px;color:${d.key==='All'?'var(--text-1)':color};line-height:1;">${items.length}</div>
+      <div style="font-size:11px;color:var(--text-3);margin-top:5px;font-family:var(--font-mono);">${fmtMoney(val)}</div>
+    </div>`;
+  }).join('');
+
+  const deptPanel = `
+  <div class="panel-head" style="margin-bottom:10px;">
+    <div><div class="panel-title">By Department</div><div class="panel-title-sm">Consulting vs. Pulse — click a card to filter, or use + to add a proposal directly to that department</div></div>
+  </div>
+  <div class="kpi-row dept-row" style="grid-template-columns:repeat(5,1fr);margin-bottom:22px;">
+    ${deptCards}
+  </div>`;
+
+  const filterBar = `
+  <div class="filter-bar">
+    <select class="select" onchange="setPipelineFilter('stage',this.value)">
+      <option value="All" ${f.stage==='All'?'selected':''}>All Stages</option>
+      ${STAGES.map(s=>`<option value="${s}" ${f.stage===s?'selected':''}>${stageLabel(s)}</option>`).join('')}
+    </select>
+    <select class="select" onchange="setPipelineFilter('sector',this.value)">
+      <option value="All">All Sectors</option>
+      ${SECTORS.map(s=>`<option ${f.sector===s?'selected':''}>${s}</option>`).join('')}
+    </select>
+    <select class="select" onchange="setPipelineFilter('serviceLine',this.value)">
+      <option value="All" ${f.serviceLine==='All'?'selected':''}>All Departments</option>
+      ${SERVICE_LINES.map(s=>`<option ${f.serviceLine===s?'selected':''}>${s}</option>`).join('')}
+    </select>
+    <select class="select" onchange="setPipelineFilter('owner',this.value)">
+      <option value="All">All Owners</option>
+      ${owners().map(o=>`<option ${f.owner===o?'selected':''}>${o}</option>`).join('')}
+    </select>
+    <select class="select" onchange="setPipelineFilter('potential',this.value)">
+      <option value="All" ${f.potential==='All'?'selected':''}>All Potential</option>
+      ${Object.keys(PROB_LEVELS).map(lvl=>`<option value="${lvl}" ${f.potential===lvl?'selected':''}>${lvl} Potential</option>`).join('')}
+    </select>
+    <div style="margin-left:auto;font-size:12px;color:var(--text-3);">${list.length} of ${currentYearOpps().length} opportunities (${CURRENT_YEAR()}) · ${fmtMoney(list.reduce((s,o)=>s+(Number(o.value)||0),0))} total value</div>
+  </div>`;
+
+  if(!currentYearOpps().length){
+    return emptyState('pipeline',`No ${CURRENT_YEAR()} opportunities tracked yet`,`Every pursuit starts here — from first contact to close. Add a proposal to begin building this year's pipeline. Past years live under Historical Business.`, 'openOppModal()', 'Add Proposal');
+  }
+
+  const body = `<div class="panel" style="padding:0;">
+    <table>
+      <thead><tr>
+        <th>Opportunity</th><th>Sector</th><th>Service Line</th><th>Stage</th><th>Value</th><th>Prob.</th><th>Submitted</th><th>Owner</th>
+      </tr></thead>
+      <tbody>
+        ${list.length ? list.sort((a,b)=>(b.createdDate||'').localeCompare(a.createdDate||'')).map(o=>`
+        <tr class="row" onclick="openOppDrawer('${o.id}')">
+          <td><b>${esc(o.name)}</b><div style="color:var(--text-3);font-size:11px;">${esc(o.client||'')}</div></td>
+          <td>${esc(o.sector||'—')}</td>
+          <td>${esc(o.serviceLine||'—')}</td>
+          <td onclick="event.stopPropagation();">
+            <select class="input" style="padding:4px 10px;font-size:11px;font-weight:700;border-radius:20px;width:auto;border-color:${stageColor(o.stage)};color:${stageColor(o.stage)};background:transparent;" onchange="changeOppStage('${o.id}', this.value)">
+              ${STAGES.map(s=>`<option value="${s}" ${o.stage===s?'selected':''}>${stageLabel(s)}</option>`).join('')}
+            </select>
+          </td>
+          <td style="font-family:var(--font-mono)">${fmtOppValue(o)}${phaseBadge(o)}</td>
+          <td style="font-family:var(--font-mono)">${nearestProbLevel(o.probability||STAGE_PROB[o.stage]||0)}</td>
+          <td>${fmtDate(o.createdDate)}</td>
+          <td>${o.owner?`<span class="avatar">${initials(o.owner)}</span>`:'—'}</td>
+        </tr>`).join('') : `<tr><td colspan="8" style="padding:0;border:none;">${emptyState('pipeline','No matches','Try adjusting filters or search.', null, null)}</td></tr>`}
+      </tbody>
+    </table>
+  </div>`;
+
+  return deptPanel + filterBar + body;
+}
+function filterBarShell(){ return ''; }
+function riskDate(d,stage){
+  if(!d) return '—';
+  const days = daysUntil(d);
+  let color = 'var(--text-2)';
+  if(OPEN_STAGES.includes(stage) && days!==null){ if(days<0) color='var(--brick)'; else if(days<=7) color='var(--amber)'; }
+  return `<span style="color:${color}">${fmtDate(d)}</span>`;
+}
+function stageColor(stage){
+  const map={'Submitted':'var(--blue)','Won':'var(--teal)','Lost':'var(--brick)'};
+  return map[stage]||'var(--text-2)';
+}
+function setPipelineMode(m){ state.pipelineMode=m; render(); }
+function setPipelineFilter(k,v){ state.pipelineFilters[k]=v; render(); }
+
+/* ---- Opportunity Modal (Add/Edit) ---- */
+function openOppModal(id, presetServiceLine, forceStage){
+  const editing = id ? state.opportunities.find(o=>o.id===id) : null;
+  const o = editing || {id:uid('opp'),name:'',client:'',sector:SECTORS[0],serviceLine:presetServiceLine||SERVICE_LINES[0],stage:'Submitted',value:'',valueUSD:'',executionFees:'',country:'EGY',contractStatus:'',probability:STAGE_PROB['Submitted'],owner:'',createdDate:yearDefaultDate(),expectedCloseDate:'',notes:''};
+  const displayStage = forceStage || o.stage;
+  const showShare = (o.serviceLine==='Cross-Practice');
+  document.getElementById('modal-root').innerHTML = `
+  <div class="modal-overlay" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div class="modal-head"><div class="modal-title">${editing?(forceStage?'Complete &amp; Submit':'Edit Proposal'):'New Proposal'}</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
+      <div class="modal-body">
+        ${forceStage?`<div class="section-note" style="margin-bottom:14px;">Fill in the remaining details to submit this proposal — it will be logged straight into the Proposal Library.</div>`:''}        <div class="field"><label>Proposal Name</label><input type="text" id="f-name" value="${esc(o.name)}" placeholder="e.g. Retail Growth Strategy — Client X"></div>
+        <div class="field-row">
+          <div class="field"><label>Client</label><input type="text" id="f-client" value="${esc(o.client)}" placeholder="Client name"></div>
+          <div class="field"><label>Category / Industry</label><select class="input" id="f-sector">${SECTORS.map(s=>`<option ${o.sector===s?'selected':''}>${s}</option>`).join('')}</select></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Department</label><select class="input" id="f-service" onchange="document.getElementById('share-fields').style.display=(this.value==='Cross-Practice')?'grid':'none'">${SERVICE_LINES.map(s=>`<option ${o.serviceLine===s?'selected':''}>${s}</option>`).join('')}</select></div>
+          <div class="field"><label>Status</label><select class="input" id="f-stage" onchange="document.getElementById('prob-field-wrap').style.display=(this.value==='Won'||this.value==='Lost')?'none':'block';">${STAGES.map(s=>`<option value="${s}" ${displayStage===s?'selected':''}>${stageLabel(s)}</option>`).join('')}</select></div>
+        </div>
+        <div class="field-row" id="share-fields" style="display:${showShare?'grid':'none'}">
+          <div class="field"><label>Consulting Share (%)</label><input type="number" id="f-consulting-share" min="0" max="100" value="${o.consultingShare||''}" placeholder="0"></div>
+          <div class="field"><label>Pulse Share (%)</label><input type="number" id="f-pulse-share" min="0" max="100" value="${o.pulseShare||''}" placeholder="0"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Value (EGP)</label><input type="number" id="f-value" value="${o.value}" placeholder="0"></div>
+          <div class="field"><label>Value ($)</label><input type="number" id="f-value-usd" value="${o.valueUSD||''}" placeholder="Optional"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Execution Fees</label><input type="number" id="f-exec-fees" value="${o.executionFees||''}" placeholder="Optional"></div>
+          <div class="field"><label>Country</label><input type="text" id="f-country" value="${esc(o.country||'EGY')}" placeholder="EGY"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Responsible Person</label><input type="text" id="f-owner" value="${esc(o.owner)}" placeholder="BD lead / caliber" list="owner-list">
+            <datalist id="owner-list">${owners().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+          </div>
+          <div class="field"><label>Month / Expected Close</label><input type="date" id="f-close" value="${o.expectedCloseDate||''}"></div>
+        </div>
+        <div class="field" id="prob-field-wrap" style="display:${(displayStage==='Won'||displayStage==='Lost')?'none':'block'}">
+          <label>Win Probability</label>
+          <select class="input" id="f-prob">
+            ${Object.entries(PROB_LEVELS).map(([label,val])=>`<option value="${val}" ${nearestProbLevel(forceStage?STAGE_PROB[displayStage]:(o.probability||STAGE_PROB[o.stage]||0))===label?'selected':''}>${label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Contract Status &amp; Formulation</label><textarea id="f-contract-status" placeholder="e.g. Awaiting signature, MSA in legal review...">${esc(o.contractStatus||'')}</textarea></div>
+        <div class="field"><label>Notes</label><textarea id="f-notes" placeholder="Context, key contacts, competitive situation...">${esc(o.notes||'')}</textarea></div>
+      </div>
+      <div class="modal-foot">
+        ${editing?`<button class="btn btn-danger" onclick="deleteOpp('${o.id}')">Delete</button>`:''}
+        <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveOpp('${o.id}', ${editing?'true':'false'})">${editing?'Save Changes':'Add Proposal'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function closeModal(){ document.getElementById('modal-root').innerHTML=''; }
+
+function saveOpp(id, editing){
+  const name = document.getElementById('f-name').value.trim();
+  if(!name){ showToast('Proposal name is required'); return; }
+  const rec = {
+    id, name,
+    client: document.getElementById('f-client').value.trim(),
+    owner: document.getElementById('f-owner').value.trim(),
+    sector: document.getElementById('f-sector').value,
+    serviceLine: document.getElementById('f-service').value,
+    stage: document.getElementById('f-stage').value,
+    probability: (function(){
+      const stage = document.getElementById('f-stage').value;
+      if(stage==='Won') return 100;
+      if(stage==='Lost') return 0;
+      return Number(document.getElementById('f-prob').value) || PROB_LEVELS.Medium;
+    })(),
+    value: Number(document.getElementById('f-value').value)||0,
+    valueUSD: Number(document.getElementById('f-value-usd').value)||0,
+    executionFees: Number(document.getElementById('f-exec-fees').value)||0,
+    country: document.getElementById('f-country').value.trim() || 'EGY',
+    contractStatus: document.getElementById('f-contract-status').value.trim(),
+    consultingShare: Number(document.getElementById('f-consulting-share').value)||0,
+    pulseShare: Number(document.getElementById('f-pulse-share').value)||0,
+    expectedCloseDate: document.getElementById('f-close').value,
+    notes: document.getElementById('f-notes').value.trim(),
+    createdDate: editing ? (state.opportunities.find(o=>o.id===id)||{}).createdDate : yearDefaultDate()
+  };
+  if(editing){
+    const idx = state.opportunities.findIndex(o=>o.id===id);
+    const prevStage = state.opportunities[idx].stage;
+    state.opportunities[idx] = rec;
+    if(prevStage!==rec.stage){
+      logActivity(rec.stage==='Won'?'win':rec.stage==='Lost'?'loss':'update', `<b>${esc(rec.name)}</b> moved to <b>${esc(stageLabel(rec.stage))}</b>`);
+    } else {
+      logActivity('update', `<b>${esc(rec.name)}</b> was updated`);
+    }
+  } else {
+    state.opportunities.unshift(rec);
+    logActivity('create', `<b>${esc(rec.name)}</b> added to pipeline (${esc(rec.stage)})`);
+  }
+  saveKey('bdos:opportunities', state.opportunities);
+
+  let jumpToProposal = null;
+  {
+    const {proposal, created} = ensureProposalForOpp(rec);
+    if(created){
+      logActivity('proposal', `<b>${esc(rec.name)}</b> was logged to the Proposal Library`);
+      jumpToProposal = proposal.id;
+    }
+  }
+
+  closeModal();
+  if(jumpToProposal){
+    showToast('Submitted — now in the Proposal Library');
+    setView('library');
+    requestAnimationFrame(()=> openProposalDrawer(jumpToProposal));
+  } else {
+    render();
+    showToast(editing?'Proposal updated':'Proposal added');
+  }
+}
+function deleteOpp(id){
+  const o = state.opportunities.find(x=>x.id===id);
+  state.opportunities = state.opportunities.filter(x=>x.id!==id);
+  saveKey('bdos:opportunities', state.opportunities);
+  if(o) logActivity('update', `<b>${esc(o.name)}</b> was removed from pipeline`);
+  closeModal(); closeDrawer(); render();
+  showToast('Opportunity deleted');
+}
+
+/* ---- Inline stage change (pipeline table) ---- */
+function changeOppStage(id, newStage){
+  const o = state.opportunities.find(x=>x.id===id);
+  if(!o || o.stage===newStage) return;
+  if(newStage==='Won' && o.serviceLine==='Cross-Practice'){
+    openCrossPracticeSplitModal(id);
+    return;
+  }
+  applyStageChange(id, newStage);
+}
+function applyStageChange(id, newStage, split){
+  const idx = state.opportunities.findIndex(o=>o.id===id);
+  if(idx<0) return;
+  const o = state.opportunities[idx];
+  o.stage = newStage;
+  o.probability = newStage==='Won' ? 100 : newStage==='Lost' ? 0 : STAGE_PROB['Submitted'];
+  if(split){
+    o.consultingSplitValue = split.consultingVal;
+    o.pulseSplitValue = split.pulseVal;
+  }
+  saveKey('bdos:opportunities', state.opportunities);
+  const proposal = state.proposals.find(p=>p.opportunityId===id);
+  if(proposal){
+    proposal.outcome = newStage;
+    saveKey('bdos:proposals', state.proposals);
+  }
+  logActivity(newStage==='Won'?'win':newStage==='Lost'?'loss':'update', `<b>${esc(o.name)}</b> moved to <b>${esc(stageLabel(newStage))}</b>`);
+  render();
+  showToast(`Marked as ${stageLabel(newStage)}`);
+}
+function openCrossPracticeSplitModal(id, markWonAfter){
+  const o = state.opportunities.find(x=>x.id===id);
+  if(!o) return;
+  markWonAfter = markWonAfter===undefined ? (o.serviceLine==='Cross-Practice' && o.stage!=='Won') : markWonAfter;
+  const totalVal = Number(o.value)||0;
+  let defaultConsulting, defaultPulse;
+  if(hasDeptSplit(o)){
+    defaultConsulting = Number(o.consultingSplitValue)||0;
+    defaultPulse = Number(o.pulseSplitValue)||0;
+  } else if(o.serviceLine==='Consulting'){
+    defaultConsulting = totalVal; defaultPulse = 0;
+  } else if(o.serviceLine==='Pulse'){
+    defaultConsulting = 0; defaultPulse = totalVal;
+  } else {
+    defaultConsulting = Math.round(totalVal/2); defaultPulse = totalVal - Math.round(totalVal/2);
+  }
+  document.getElementById('modal-root').innerHTML = `
+  <div class="modal-overlay" onclick="if(event.target===this){ closeModal(); render(); }">
+    <div class="modal" style="width:440px;">
+      <div class="modal-head"><div class="modal-title">Split Value — Consulting vs. Pulse</div><div class="close-x" onclick="closeModal();render();">${ICONS.x}</div></div>
+      <div class="modal-body">
+        <div class="section-note">${esc(o.name)} is worth ${fmtMoney(totalVal)}. Enter how it splits between Consulting and Pulse so it's reflected correctly in the ${CURRENT_YEAR()} Company Target.</div>
+        <div class="field-row">
+          <div class="field"><label>Consulting Value (EGP)</label><input type="number" id="split-consulting" value="${defaultConsulting}"></div>
+          <div class="field"><label>Pulse Value (EGP)</label><input type="number" id="split-pulse" value="${defaultPulse}"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" onclick="closeModal();render();">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmCrossPracticeSplit('${id}', ${markWonAfter?'true':'false'})">${markWonAfter?'Mark as Commissioned':'Save Split'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function confirmCrossPracticeSplit(id, markWonAfter){
+  const consultingVal = Number(document.getElementById('split-consulting').value)||0;
+  const pulseVal = Number(document.getElementById('split-pulse').value)||0;
+  if(markWonAfter){
+    applyStageChange(id, 'Won', {consultingVal, pulseVal});
+  } else {
+    const o = state.opportunities.find(x=>x.id===id);
+    if(o){
+      o.consultingSplitValue = consultingVal;
+      o.pulseSplitValue = pulseVal;
+      saveKey('bdos:opportunities', state.opportunities);
+      logActivity('update', `Value split updated for <b>${esc(o.name)}</b>`);
+    }
+    closeModal();
+    render();
+    showToast('Split saved');
+  }
+}
+
+/* ---- Opportunity Drawer (detail view) ---- */
+function openOppDrawer(id){
+  const o = state.opportunities.find(x=>x.id===id);
+  if(!o) return;
+  const linkedProposals = state.proposals.filter(p=>p.opportunityId===id);
+  document.getElementById('modal-root').innerHTML = `
+  <div class="drawer-overlay" onclick="closeDrawer()"></div>
+  <div class="drawer">
+    <div class="modal-head">
+      <div><div class="modal-title">${esc(o.name)}</div><div style="font-size:12px;color:var(--text-3);margin-top:3px;">${esc(o.client||'—')}</div></div>
+      <div class="close-x" onclick="closeDrawer()">${ICONS.x}</div>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:8px;margin-bottom:18px;">${stagePill(o.stage)}<span class="pill pill-neutral">${esc(o.sector||'—')}</span><span class="pill pill-neutral">${esc(o.serviceLine||'—')}</span></div>
+      <div class="grid-3" style="margin-bottom:18px;">
+        <div class="kpi-card" style="padding:12px;"><div class="kpi-label" style="margin-bottom:4px;">Value</div><div style="font-family:var(--font-mono);font-size:16px;color:var(--parchment)">${fmtOppValue(o)}</div></div>
+        <div class="kpi-card" style="padding:12px;"><div class="kpi-label" style="margin-bottom:4px;">Potential</div><div style="font-family:var(--font-mono);font-size:16px;color:var(--parchment)">${nearestProbLevel(o.probability||0)}</div></div>
+        <div class="kpi-card" style="padding:12px;"><div class="kpi-label" style="margin-bottom:4px;">Weighted</div><div style="font-family:var(--font-mono);font-size:16px;color:var(--parchment)">${fmtMoney((o.value||0)*((o.probability||0)/100))}</div></div>
+      </div>
+      <div class="field"><label>Owner</label><div style="font-size:13px;">${o.owner?`<span class="avatar" style="margin-right:8px;">${initials(o.owner)}</span>${esc(o.owner)}`:'Unassigned'}</div></div>
+      <div class="field-row">
+        <div class="field"><label>Created</label><div style="font-size:13px;">${fmtDate(o.createdDate)}</div></div>
+        <div class="field"><label>Expected Close</label><div style="font-size:13px;">${riskDate(o.expectedCloseDate,o.stage)}</div></div>
+      </div>
+      ${(o.valueUSD||o.executionFees)?`<div class="field-row">
+        ${o.valueUSD?`<div class="field"><label>Value ($)</label><div style="font-size:13px;font-family:var(--font-mono);">$${Number(o.valueUSD).toLocaleString()}</div></div>`:'<div></div>'}
+        ${o.executionFees?`<div class="field"><label>Execution Fees</label><div style="font-size:13px;font-family:var(--font-mono);">${fmtMoney(o.executionFees)}</div></div>`:'<div></div>'}
+      </div>`:''}
+      ${(o.consultingShare||o.pulseShare)?`<div class="field-row">
+        <div class="field"><label>Consulting Share</label><div style="font-size:13px;">${o.consultingShare||0}%</div></div>
+        <div class="field"><label>Pulse Share</label><div style="font-size:13px;">${o.pulseShare||0}%</div></div>
+      </div>`:''}
+      <div class="field">
+        <label>Value Split (Consulting vs. Pulse)</label>
+        <div style="font-size:13px;display:flex;justify-content:space-between;align-items:center;">
+          ${hasDeptSplit(o) ? `<span>${fmtMoney(o.consultingSplitValue||0)} Consulting · ${fmtMoney(o.pulseSplitValue||0)} Pulse</span>` : `<span style="color:${o.stage==='Won'?'var(--brick)':'var(--text-3)'};">${o.stage==='Won'?'Not split — using service line default in the target breakdown':'No split set'}</span>`}
+          <button class="btn btn-ghost btn-sm" onclick="closeDrawer();openCrossPracticeSplitModal('${o.id}', false)">${hasDeptSplit(o)?'Edit':'Add'} Split</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Fee Phasing (which period each part counts in)</label>
+        <div style="font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          ${isPhased(o) ? `<span>${o.phasing.map(p=>`<b>Q${p.q} ${p.year}</b> ${Math.round(p.pct*10)/10}% (${fmtMoney((Number(o.value)||0)*p.pct/100)})`).join(' · ')}</span>` : `<span style="color:var(--text-3);">Counted in full in ${oppYear(o)||'its year'}.</span>`}
+          <button class="btn btn-ghost btn-sm" onclick="closeDrawer();openPhasingModal('${o.id}', false)">${isPhased(o)?'Edit':'Split'} fee</button>
+        </div>
+      </div>
+      ${o.country && o.country!=='EGY' ? `<div class="field"><label>Country</label><div style="font-size:13px;">${esc(o.country)}</div></div>` : ''}
+      ${o.contractStatus?`<div class="field"><label>Contract Status &amp; Formulation</label><div style="font-size:12.5px;color:var(--text-2);line-height:1.6;white-space:pre-wrap;">${esc(o.contractStatus)}</div></div>`:''}
+      ${o.notes?`<div class="field"><label>Notes</label><div style="font-size:12.5px;color:var(--text-2);line-height:1.6;white-space:pre-wrap;">${esc(o.notes)}</div></div>`:''}
+      <div class="hairline"></div>
+      <div class="field-head" style="margin-bottom:10px;"><label style="margin-bottom:0;">Linked Proposals (${linkedProposals.length})</label></div>
+      ${linkedProposals.length ? linkedProposals.map(p=>`
+        <div class="activity-item" style="cursor:pointer" onclick="closeDrawer();openProposalDrawer('${p.id}')">
+          <span class="activity-dot" style="background:${outcomeColor(p.outcome)}"></span>
+          <div><div class="activity-text"><b>${esc(p.title)}</b></div><div class="activity-time">${esc(p.outcome)} · ${fmtDate(p.submittedDate)}</div></div>
+        </div>`).join('') : `<div style="font-size:12px;color:var(--text-3);">No proposals logged against this opportunity yet.</div>`}
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" onclick="closeDrawer();openProposalModal(null,'${o.id}')">Log Proposal</button>
+      <button class="btn btn-primary" onclick="closeDrawer();openOppModal('${o.id}')">Edit</button>
+    </div>
+  </div>`;
+}
+function closeDrawer(){ document.getElementById('modal-root').innerHTML=''; }
+function outcomeColor(o){ return o==='Won'?'var(--teal)':o==='Lost'?'var(--brick)':'var(--blue)'; }

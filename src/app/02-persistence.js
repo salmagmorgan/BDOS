@@ -1,0 +1,111 @@
+/* ---------- Persistence ---------- */
+async function loadKey(key, fallback){
+  try{
+    const res = await BDOS_STORE.get(key);
+    if(res && res.value) return JSON.parse(res.value);
+    return fallback;
+  }catch(e){ return fallback; }
+}
+async function saveKey(key, value, attempt){
+  attempt = attempt || 1;
+  try{
+    await BDOS_STORE.set(key, JSON.stringify(value));
+    return true;
+  }catch(e){
+    console.error('storage error', key, e);
+    if(attempt < 3){
+      await new Promise(r=>setTimeout(r, 400*attempt));
+      return saveKey(key, value, attempt+1);
+    }
+    if(typeof showToast==='function'){
+      showToast(`Couldn't save ${key.replace('bdos:','')} — changes may not persist on reload`);
+    }
+    return false;
+  }
+}
+const DATA_VERSION = 9; // bump to force-refresh everyone's stored data from SEED_* on next load
+
+// Official achieved revenue by department for closed years (from the totals at the foot of each year's sheet).
+// 2024: Consulting 11.95M + CMI 10.59M (CMI is folded into Consulting), Pulse 15.22M. 2025: Consulting 52.6M, Pulse 34.8M.
+const YEAR_ACTUALS_SEED = {
+  2024:{consulting:22540000, pulse:15220000},
+  2025:{consulting:52600000, pulse:34800000}
+};
+function officialActuals(year){
+  const a = state.yearActuals && state.yearActuals[year];
+  if(!a) return null;
+  return {consulting:a.consulting||0, pulse:a.pulse||0, total:(a.consulting||0)+(a.pulse||0)};
+}
+async function loadAll(){
+  state.opportunities = await loadKey('bdos:opportunities', []);
+  state.proposals = await loadKey('bdos:proposals', []);
+  state.team = await loadKey('bdos:team', []);
+  state.activity = await loadKey('bdos:activity', []);
+  state.yearTargets = await loadKey('bdos:yearTargets', {2026:{total:125000000, consulting:80000000, pulse:45000000}});
+  state.activeYear = await loadKey('bdos:activeYear', 2026);
+  state.manualInputs = await loadKey('bdos:manualInputs', []);
+  state.prepItems = await loadKey('bdos:prepItems', []);
+  state.contacts = await loadKey('bdos:contacts', []);
+  state.initiatives = await loadKey('bdos:initiatives', []);
+  state.reports = await loadKey('bdos:reports', []);
+  state.draftReport = null;
+  state.highPotentialThreshold = await loadKey('bdos:highPotentialThreshold', 1000000);
+  state.yearActuals = await loadKey('bdos:yearActuals', YEAR_ACTUALS_SEED);
+  const storedVersion = await loadKey('bdos:dataVersion', 0);
+  const isEmpty = state.opportunities.length===0 && state.proposals.length===0 && state.team.length===0;
+
+  if(isEmpty || storedVersion < DATA_VERSION){
+    state.opportunities = SEED_OPPORTUNITIES.slice();
+    state.proposals = SEED_PROPOSALS.slice();
+    if(!state.team.length) state.team = SEED_TEAM.slice();
+    backfillTeamTiers();
+    state.yearActuals = Object.assign({}, YEAR_ACTUALS_SEED, state.yearActuals||{});
+    await saveKey('bdos:opportunities', state.opportunities);
+    await saveKey('bdos:proposals', state.proposals);
+    await saveKey('bdos:team', state.team);
+    await saveKey('bdos:yearActuals', state.yearActuals);
+    await saveKey('bdos:dataVersion', DATA_VERSION);
+    try{ const old = await BDOS_STORE.list('bdos:file:'); for(const k of ((old&&old.keys)||[])){ await BDOS_STORE.delete(k); } }catch(e){}
+    state.activity = [{id:uid('act'), ts:Date.now(), type:'create', text:'Workspace data replaced with the actual tracker — <b>'+SEED_OPPORTUNITIES.length+'</b> opportunities loaded (2024–2026).'}].concat(state.activity||[]).slice(0,1000);
+    await saveKey('bdos:activity', state.activity);
+  } else {
+    await backfillTeamRoster();
+    await backfillOppCountries();
+  }
+}
+function backfillTeamTiers(){
+  let changed = false;
+  state.team.forEach(t=>{
+    if(!t.tier){ t.tier = CORE_TEAM.includes(t.name) ? 'core' : 'supporting'; changed = true; }
+  });
+  return changed;
+}
+const DEPARTED_TEAM_NAMES = ['Noran Azzam']; // people removed from the roster after leaving the org — historical work stays attributed to them, they just no longer appear as a caliber
+async function backfillTeamRoster(){
+  const existingNames = new Set(state.team.map(t=>t.name));
+  const missing = SEED_TEAM.filter(t=>!existingNames.has(t.name));
+  if(missing.length){
+    state.team = state.team.concat(missing);
+  }
+  const beforeDeparted = state.team.length;
+  state.team = state.team.filter(t=>!DEPARTED_TEAM_NAMES.includes(t.name));
+  const departedRemoved = state.team.length !== beforeDeparted;
+  const tiersChanged = backfillTeamTiers();
+  if(missing.length || tiersChanged || departedRemoved){
+    await saveKey('bdos:team', state.team);
+  }
+}
+async function backfillOppCountries(){
+  const countryPattern = /Country:\s*([A-Za-z .]+?)\./;
+  let changed = false;
+  state.opportunities.forEach(o=>{
+    if(!o.country || !o.country.trim()){
+      const m = countryPattern.exec(o.notes||'');
+      o.country = m ? m[1].trim() : 'EGY';
+      changed = true;
+    }
+  });
+  if(changed){
+    await saveKey('bdos:opportunities', state.opportunities);
+  }
+}

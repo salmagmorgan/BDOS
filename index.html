@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BDOS — Business Development Excellence Operating System</title>
+<link rel="icon" type="image/png" href="/src/assets/brand-mark.png">
+<script type="module" src="/src/vendor.js"></script>
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><img src="/src/assets/brand-mark.png" alt="The Board Consulting"></div>
+      <div class="brand-text">
+        <div class="brand-title">BDOS</div>
+        <div class="brand-sub">The Board Consulting</div>
+      </div>
+    </div>
+    <div class="copilot-btn" id="copilot-btn" onclick="toggleCopilot()"><span class="spark">✦</span><span>Ask Copilot<small>New here? Start with me</small></span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidebar-foot">
+      <div class="sync-status"><span class="sync-dot"></span> <span id="sync-text">Synced to team workspace</span></div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="view" id="view-root"></div>
+  </div>
+</div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+</body>
+</html>
