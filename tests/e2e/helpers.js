@@ -47,8 +47,19 @@ export async function signInAs(page, { email, password }) {
   await expect(page.locator('#login-email')).toBeVisible();
   await page.fill('#login-email', email);
   await page.fill('#login-password', password);
+  const log = [];
+  const onResp = async (r) => { if (r.url().includes('/api/')) log.push(`${r.status()} ${r.request().method()} ${r.url().replace(/^.*\/api/, '/api')} ${(await r.text().catch(() => '')).slice(0, 120)}`); };
+  const onNav = (f) => { if (f === page.mainFrame()) log.push(`navigated ${f.url()}`); };
+  page.on('response', onResp); page.on('framenavigated', onNav);
   await page.click('#login-btn');
-  await expect(page.locator('#view-root .kpi-card').first()).toBeVisible({ timeout: 20_000 });
+  try {
+    await expect(page.locator('#view-root .kpi-card').first()).toBeVisible({ timeout: 20_000 });
+  } catch (e) {
+    console.log(`sign-in as ${email} did not finish:\n  ` + log.join('\n  ') + `\n  cookies: ${JSON.stringify((await page.context().cookies()).map((c) => c.name))}`);
+    throw e;
+  } finally {
+    page.off('response', onResp); page.off('framenavigated', onNav);
+  }
 }
 
 /** Signs in as a person with the given name and role, creating the account if needed. */

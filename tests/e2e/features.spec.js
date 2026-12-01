@@ -152,7 +152,7 @@ test('a proposal in preparation is shared via Outlook with the responsible perso
   expect(url.searchParams.get('subject')).toBe('Proposal to prepare: Retail Growth Strategy — Client X');
 
   const mailto = await page.evaluate(() => outlookLinks(shareMailRead()).app);
-  expect(mailto).toMatch(/^mailto:mostafa\.serag%40theboardconsulting\.com\?cc=y\.otuzbir%40theboardconsulting\.com&subject=/);
+  expect(mailto).toMatch(/^mailto:m\.serag%40theboardconsulting\.com\?cc=y\.otuzbir%40theboardconsulting\.com&subject=/);
 
   // The whole queue goes to everyone with an email.
   await page.evaluate(() => closeModal());
