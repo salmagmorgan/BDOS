@@ -43,21 +43,3 @@ export function readSession(req, cfg, now = Date.now()) {
     return { name: s.name, role: s.role };
   } catch { return null; }
 }
-
-/** Slows down password guessing: after 5 failures from one address, that address waits a minute. */
-export class LoginLimiter {
-  constructor({ max = 5, windowMs = 60_000 } = {}) { this.max = max; this.windowMs = windowMs; this.hits = new Map(); }
-  blocked(ip, now = Date.now()) {
-    const h = this.hits.get(ip);
-    if (!h) return false;
-    if (now - h.first > this.windowMs) { this.hits.delete(ip); return false; }
-    return h.count >= this.max;
-  }
-  fail(ip, now = Date.now()) {
-    const h = this.hits.get(ip);
-    if (!h || now - h.first > this.windowMs) this.hits.set(ip, { first: now, count: 1 });
-    else h.count++;
-    if (this.hits.size > 10_000) this.hits.clear();
-  }
-  reset(ip) { this.hits.delete(ip); }
-}

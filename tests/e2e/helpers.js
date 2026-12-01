@@ -1,7 +1,5 @@
 import { expect } from '@playwright/test';
 
-export const SERVER = 'http://127.0.0.1:8123';
-export const STATIC = 'http://127.0.0.1:4174';
 export const EDITOR_PASSWORD = 'e2e-editor-password';
 export const VIEWER_PASSWORD = 'e2e-viewer-password';
 
@@ -17,7 +15,7 @@ export function trackErrors(page) {
 }
 
 export async function signIn(page, { name = 'Editor One', password = EDITOR_PASSWORD } = {}) {
-  await page.goto(SERVER + '/');
+  await page.goto('/');
   await expect(page.locator('#login-name')).toBeVisible();
   await page.fill('#login-name', name);
   await page.fill('#login-password', password);
@@ -32,7 +30,7 @@ export async function settled(page) {
 
 export async function serverValue(request, cookieSource, key) {
   const cookies = await cookieSource.cookies();
-  const r = await request.get(`${SERVER}/api/kv/${encodeURIComponent(key)}`, {
+  const r = await request.get(`/api/kv/${encodeURIComponent(key)}`, {
     headers: { Cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') },
   });
   expect(r.status()).toBe(200);

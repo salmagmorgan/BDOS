@@ -1,11 +1,11 @@
 // The app running on the BDOS server: sign-in, roles, shared data, merging and sync.
 import { test, expect } from '@playwright/test';
-import { SERVER, VIEWS, VIEWER_PASSWORD, trackErrors, signIn, settled, serverValue } from './helpers.js';
+import { VIEWS, VIEWER_PASSWORD, trackErrors, signIn, settled, serverValue } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 
 test('asks for sign-in and rejects a wrong password', async ({ page }) => {
-  await page.goto(SERVER + '/');
+  await page.goto('/');
   await expect(page.locator('#login-name')).toBeVisible();
   await expect(page.locator('#view-root .kpi-card')).toHaveCount(0);
   await page.fill('#login-name', 'Someone');
@@ -57,7 +57,7 @@ test('a proposal added in the form is saved for everyone and survives a reload',
   await expect(page.locator('#view-root')).toContainText('Editor One');
 
   // A second person sees it after signing in.
-  const other = await browser.newContext();
+  const other = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const p2 = await other.newPage();
   await signIn(p2, { name: 'Editor Two' });
   expect(await p2.evaluate(() => state.opportunities.some((o) => o.name === 'E2E Market Entry Study'))).toBe(true);
@@ -65,7 +65,8 @@ test('a proposal added in the form is saved for everyone and survives a reload',
 });
 
 test('two editors saving at the same time keep both changes, and each sees the other\'s', async ({ browser, request }) => {
-  const ca = await browser.newContext(), cb = await browser.newContext();
+  const opts = { baseURL: test.info().project.use.baseURL };
+  const ca = await browser.newContext(opts), cb = await browser.newContext(opts);
   const a = await ca.newPage(), b = await cb.newPage();
   await signIn(a, { name: 'Alice' });
   await signIn(b, { name: 'Bassem' });
@@ -92,7 +93,7 @@ test('two editors saving at the same time keep both changes, and each sees the o
 });
 
 test('viewers can look around but cannot change anything', async ({ browser, request }) => {
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const page = await ctx.newPage();
   await signIn(page, { name: 'Viewer Vee', password: VIEWER_PASSWORD });
   await page.evaluate(() => setView('pipeline'));

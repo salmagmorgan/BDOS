@@ -1,10 +1,10 @@
 // The build served as plain files (no BDOS server): data stays in the browser, as in the artifact.
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
-import { STATIC, VIEWS, trackErrors } from './helpers.js';
+import { VIEWS, trackErrors } from './helpers.js';
 
 async function enter(page, name = 'Static User') {
-  await page.goto(STATIC + '/');
+  await page.goto('/');
   await expect(page.locator('#who-name')).toBeVisible();
   await page.fill('#who-name', name);
   await page.getByRole('button', { name: 'Enter Workspace' }).click();
