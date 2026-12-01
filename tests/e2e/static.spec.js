@@ -30,7 +30,8 @@ test('does not wipe existing data on load', async ({ page }) => {
     localStorage.setItem('bdos-art:bdos:dataVersion', '3');   // an old version number used to trigger a full overwrite
   });
   await enter(page);
-  expect(await page.evaluate(() => state.opportunities.map((o) => o.name))).toEqual(['My only deal']);
+  // The deal is kept (2026 from the bundled tracker is added around it, nothing is removed).
+  expect(await page.evaluate(() => state.opportunities.filter((o) => o.id === 'mine').map((o) => o.name))).toEqual(['My only deal']);
 });
 
 test('text people type is shown as text, never run as code', async ({ page }) => {
@@ -146,4 +147,39 @@ test('every page fits an iPhone screen, with the menu behind a button', async ({
   await expect(page.locator('.sidebar')).not.toBeInViewport();
   await expect(page.locator('.page-title')).toHaveText('Contacts');
   await ctx.close();
+});
+
+test('a workspace set up from older data is brought in line with the bundled 2026 tracker once', async ({ page }) => {
+  const read = (f) => JSON.parse(fs.readFileSync(new URL(`../../seed/${f}.json`, import.meta.url)));
+  const seedOpps = read('opportunities'), seedProps = read('proposals');
+  // What a workspace from the previous version looks like: no Oct/Nov additions, Keystone still won.
+  const added = new Set(seedOpps.filter((o) => /^opp_2026_(15[3-9]|16\d|170)$/.test(o.id)).map((o) => o.id));
+  expect(added.size).toBe(18);
+  const oldOpps = seedOpps.filter((o) => !added.has(o.id)).map((o) => (o.name === 'Keystone Project Strategy' ? { ...o, stage: 'Won', probability: 100, notes: 'team note' } : o));
+  const oldProps = seedProps.filter((p) => !added.has(p.opportunityId));
+  await page.addInitScript(({ opps, props }) => {
+    if (sessionStorage.getItem('done')) return;
+    sessionStorage.setItem('done', '1');
+    localStorage.setItem('bdos-art:bdos:opportunities', JSON.stringify(opps));
+    localStorage.setItem('bdos-art:bdos:proposals', JSON.stringify(props));
+    localStorage.setItem('bdos-art:bdos:team', JSON.stringify([{ id: 't1', name: 'Mostafa Serag', tier: 'core' }]));
+    localStorage.setItem('bdos-art:bdos:dataVersion', '9');
+  }, { opps: oldOpps, props: oldProps });
+  await enter(page);
+  const after = await page.evaluate(() => ({
+    total: state.opportunities.length, props: state.proposals.length,
+    y2026: state.opportunities.filter((o) => oppYear(o) === 2026).length,
+    keystone: state.opportunities.find((o) => o.name === 'Keystone Project Strategy'),
+    ids: new Set(state.opportunities.map((o) => o.id)).size,
+    version: JSON.parse(localStorage.getItem('bdos-art:bdos:dataVersion')),
+    log: state.activity.filter((a) => /brought in line with the proposal tracker/.test(a.text)).map((a) => a.text),
+  }));
+  expect(after).toMatchObject({ total: seedOpps.length, props: seedProps.length, y2026: 170, ids: seedOpps.length, version: 10 });
+  expect(after.keystone).toMatchObject({ stage: 'Lost', notes: 'team note' });
+  expect(after.log).toEqual([expect.stringContaining('1 updated, 18 added')]);
+  // Opening BDOS again changes nothing.
+  await page.reload();
+  await page.fill('#who-name', 'Static User');
+  await page.getByRole('button', { name: 'Enter Workspace' }).click();
+  expect(await page.evaluate(() => [state.opportunities.length, state.activity.filter((a) => /brought in line/.test(a.text)).length])).toEqual([seedOpps.length, 1]);
 });

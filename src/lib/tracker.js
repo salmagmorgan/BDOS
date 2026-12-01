@@ -211,8 +211,10 @@ export function applyTrackerSync({ opportunities, proposals }, plan, { removeMis
     const p = props.find((x) => x.opportunityId === o.id);
     const fields = { title: o.name, client: o.client, sector: o.sector, serviceLine: o.serviceLine, outcome: o.stage, submittedDate: o.createdDate, team: o.owner };
     if (p) Object.assign(p, fields);
-    else props.push({ id: newId('prop'), opportunityId: o.id, ...fields, tags: [o.serviceLine], summary: '', winLossReason: '', link: '' });
+    else props.push({ id: propIdFor.get(o.id) || newId('prop'), opportunityId: o.id, ...fields, tags: [o.serviceLine], summary: '', winLossReason: '', link: '' });
   };
+  // Records may bring their own ids (the bundled seed does), so repeated runs add the same records.
+  const propIdFor = new Map();
   for (const { opp, fields } of plan.changes) {
     const o = byId.get(opp.id);
     for (const { field, to } of fields) o[field] = to;
@@ -221,11 +223,14 @@ export function applyTrackerSync({ opportunities, proposals }, plan, { removeMis
   }
   for (const r of plan.adds) {
     const o = {
-      id: newId('opp'), ...Object.fromEntries(TRACKER_FIELDS.filter((f) => r[f] !== undefined).map((f) => [f, r[f]])),
+      id: r.id || newId('opp'), ...Object.fromEntries(TRACKER_FIELDS.filter((f) => r[f] !== undefined).map((f) => [f, r[f]])),
       probability: r.stage === 'Won' ? 100 : r.stage === 'Lost' ? 0 : 50,
-      addedAt: Date.now(),
-      notes: [r._industry ? `Industry: ${r._industry}.` : '', !r.value && r.valueUSD ? `Value on record in USD only: $${r.valueUSD.toLocaleString('en-US')} (no EGP value, not included in EGP totals).` : '', `Added from ${sourceName}.`].filter(Boolean).join(' '),
+      // A record with its own id (the bundled seed) must come out identical every time, so it keeps
+      // its own notes and gets no timestamp; "latest added" then reads its order from the id.
+      ...(r.id ? {} : { addedAt: Date.now() }),
+      notes: r.notes !== undefined ? r.notes : [r._industry ? `Industry: ${r._industry}.` : '', !r.value && r.valueUSD ? `Value on record in USD only: $${r.valueUSD.toLocaleString('en-US')} (no EGP value, not included in EGP totals).` : '', `Added from ${sourceName}.`].filter(Boolean).join(' '),
     };
+    if (r._propId) propIdFor.set(o.id, r._propId);
     opps.push(o);
     byId.set(o.id, o);
     syncProposal(o);

@@ -31,7 +31,11 @@ async function saveKey(key, value, attempt){
 // The seed (the tracker as it stood when BDOS was set up) is loaded into an empty workspace once.
 // It never overwrites data people have entered: the original artifact replaced everyone's
 // opportunities and proposals whenever this number went up.
-const DATA_VERSION = 9;
+const DATA_VERSION = 10;
+// Version 10: 2026 as in the TBC proposal tracker of 1 December 2026 (Proposal_Tracking.xlsx).
+// A workspace set up from an older version is brought in line once, the first time an editor or
+// owner opens it (see applyBundledTracker). New workspaces start from it directly.
+const TRACKER_UPDATE = {version:10, year:2026, source:'Proposal_Tracking.xlsx (1 December 2026)'};
 
 // Official achieved revenue by department for closed years (from the totals at the foot of each year's sheet).
 // 2024: Consulting 11.95M + CMI 10.59M (CMI is folded into Consulting), Pulse 15.22M. 2025: Consulting 52.6M, Pulse 34.8M.
@@ -80,7 +84,37 @@ async function loadAll(){
   } else {
     await backfillTeamRoster();
     await backfillOppCountries();
+    if(storedVersion < TRACKER_UPDATE.version) await applyBundledTracker();
   }
+}
+/**
+ * Brings an existing workspace's year in line with the tracker data bundled with this version
+ * (the seed), using the same rules as Data Management → Update from the proposal tracker:
+ * tracker fields are updated, new proposals are added with the seed's own ids (so two people
+ * opening BDOS at once add the same records, never duplicates), nothing is removed, and notes,
+ * phasing, attachments and links stay. It needs someone who can save, so a viewer leaves it for
+ * the next editor or owner.
+ */
+async function applyBundledTracker(){
+  const T = window.bdosTracker;
+  const session = BDOS_STORE.session;
+  if(!T || (BDOS_STORE.mode==='server' && (!session || session.role==='viewer'))) return;
+  const y = TRACKER_UPDATE.year;
+  const records = SEED_OPPORTUNITIES.filter(o=>oppYear(o)===y)
+    .map(o=>Object.assign({}, o, {_propId:(SEED_PROPOSALS.find(p=>p.opportunityId===o.id)||{}).id}));
+  const plan = T.planTrackerSync(state.opportunities, records, y);
+  if(plan.changes.length || plan.adds.length){
+    const res = T.applyTrackerSync({opportunities: state.opportunities, proposals: state.proposals}, plan, {newId: uid, sourceName: TRACKER_UPDATE.source});
+    state.opportunities = res.opportunities;
+    state.proposals = res.proposals;
+    await saveKey('bdos:opportunities', state.opportunities);
+    await saveKey('bdos:proposals', state.proposals);
+    const who = (session && session.name) || state.lastUser || '';
+    state.activity = [{id:uid('act'), ts:Date.now(), type:'update', user:who,
+      text:`<b>${y}</b> brought in line with the proposal tracker (${esc(TRACKER_UPDATE.source)}): ${plan.changes.length} updated, ${plan.adds.length} added`}].concat(state.activity||[]).slice(0,1000);
+    await saveKey('bdos:activity', state.activity);
+  }
+  await saveKey('bdos:dataVersion', TRACKER_UPDATE.version);
 }
 function backfillTeamTiers(){
   let changed = false;

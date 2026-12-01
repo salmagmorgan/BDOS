@@ -24,7 +24,7 @@ Added since the artifact:
 - Light or dark view, from the sun/moon button at the top (remembered per person).
 - Executive Center: the summary banner collapses, and the Company Target is hidden for everyone until it is switched back on in Settings.
 - BD Updates Meeting: proposals can be sorted by latest added, fee, likelihood, month, client or owner, with a second sort, and filtered by department, owner, sector and potential at the same time.
-- Data Management, Update from the proposal tracker: brings a year in line with Proposal_Tracking.xlsx, with a preview of every change first.
+- 2026 comes straight from Proposal_Tracking.xlsx (1 December 2026). A workspace set up before that is brought in line automatically, once, the first time an editor or owner opens BDOS (updated statuses and fees, new proposals added, nothing removed, notes and links kept). For later versions of the Excel, use Data Management, Update from the proposal tracker, which shows a preview of every change before applying it.
 - BDOS installs as an app with its own icon: on iPhone, open it in Safari, tap Share, then Add to Home Screen; on a computer, use the install icon in Chrome or Edge's address bar (Safari on Mac: File, then Add to Dock). The icon is drawn by `scripts/icons/make-icons.mjs`.
 
 ## Deploying on Vercel with Neon
