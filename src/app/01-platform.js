@@ -192,19 +192,30 @@ async function bdosAuthPost(path, body){
 }
 function bdosLastEmail(){ try{ return JSON.parse(localStorage.getItem('bdos-art:bdos:lastEmail')||'""'); }catch(e){ return ''; } }
 function bdosRememberEmail(e){ try{ localStorage.setItem('bdos-art:bdos:lastEmail', JSON.stringify(e)); }catch(err){} }
-function bdosAuthModal(title, inner, onsubmit){
+function bdosAuthModal(title, inner, onsubmit, note){
   state.identityRequired = true;
   document.getElementById('modal-root').innerHTML = `
-  <div class="modal-overlay">
-    <div class="modal" style="width:480px;">
-      <div class="modal-head"><div class="modal-title">${title}</div></div>
-      <form class="modal-body" onsubmit="event.preventDefault(); ${onsubmit}">
+  <div class="auth-overlay">
+    <div class="modal auth-card" role="dialog" aria-labelledby="auth-title">
+      <div class="auth-brand"><img src="./icons/icon-192.png" alt=""><div><div class="auth-app">BDOS</div><div class="auth-org">The Board Consulting · Business Development OS</div></div></div>
+      <div class="modal-title" id="auth-title">${title}</div>
+      <form onsubmit="event.preventDefault(); ${onsubmit}">
         ${inner}
-        <div id="login-error" role="alert" style="color:var(--amber);font-size:13px;margin-top:10px;min-height:18px;"></div>
-        <div class="modal-foot" style="padding:0;margin-top:8px;"><button class="btn btn-primary" id="login-btn" type="submit">Continue</button></div>
+        <div id="login-error" class="auth-error" role="alert"></div>
+        <button class="btn btn-primary auth-submit" id="login-btn" type="submit">Continue</button>
       </form>
+      ${note ? `<div class="auth-note">${note}</div>` : ''}
     </div>
   </div>`;
+}
+/** Puts the cursor in a field, unless the person (or their password manager) is already typing
+ *  somewhere: moving the cursor mid-typing sent the rest of a password into the email box. */
+function bdosAutoFocus(id){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const a = document.activeElement;
+  if(a && a!==document.body && a.closest && a.closest('.auth-overlay')) return;
+  el.focus();
 }
 function bdosAuthError(msg){ const e = document.getElementById('login-error'), b = document.getElementById('login-btn'); if(e) e.textContent = msg; if(b) b.disabled = false; }
 function bdosAuthBusy(){ const e = document.getElementById('login-error'), b = document.getElementById('login-btn'); if(e) e.textContent = ''; if(b) b.disabled = true; }
@@ -216,14 +227,14 @@ function bdosSignedIn(d){
 
 function openLoginModal(message){
   const last = bdosLastEmail();
-  bdosAuthModal('Sign in to the TBC Business Development OS', `
-    ${message?`<div style="font-size:13px;color:var(--amber);line-height:1.6;margin-bottom:14px;">${esc(message)}</div>`:''}
+  bdosAuthModal('Sign in', `
+    ${message?`<div style="font-size:13.5px;color:var(--amber);line-height:1.6;margin-bottom:14px;">${esc(message)}</div>`:''}
     <div class="field"><label for="login-email">Work email</label><input type="email" id="login-email" autocomplete="username" value="${esc(last)}" placeholder="name@theboardconsulting.com" required></div>
-    <div class="field"><label for="login-password">Password</label><input type="password" id="login-password" autocomplete="current-password" required></div>
-    <div style="font-size:12px;color:var(--text-3);line-height:1.6;">New here? Use the invite link an owner sent you. Forgot your password? Ask an owner to send you a new link.</div>`,
-    'submitLogin();');
+    <div class="field"><label for="login-password">Password</label><input type="password" id="login-password" autocomplete="current-password" required></div>`,
+    'submitLogin();',
+    'New here? Use the invite link an owner sent you. Forgot your password? Ask an owner to send you a new link.');
   const btn = document.getElementById('login-btn'); if(btn) btn.textContent = 'Sign in';
-  setTimeout(()=>{ const el = document.getElementById(last ? 'login-password' : 'login-email'); if(el) el.focus(); }, 60);
+  bdosAutoFocus(last ? 'login-password' : 'login-email');
 }
 async function submitLogin(){
   const email = (document.getElementById('login-email').value||'').trim();
@@ -249,7 +260,7 @@ function openOwnerSetupModal(email){
       <div class="field"><label for="setup-pass2">Repeat it</label><input type="password" id="setup-pass2" autocomplete="new-password" minlength="10" required></div>
     </div>`,
     'submitOwnerSetup();');
-  setTimeout(()=>{ const el = document.getElementById('setup-name'); if(el) el.focus(); }, 60);
+  bdosAutoFocus('setup-name');
 }
 async function submitOwnerSetup(){
   const v = id=>document.getElementById(id).value;
@@ -279,7 +290,7 @@ async function openInviteModal(token){
     </div>
     <div style="font-size:12px;color:var(--text-3);">At least 10 characters.</div>`,
     `submitInvite(${JSON.stringify(token).replace(/"/g,'&quot;')});`);
-  setTimeout(()=>{ const el = document.getElementById('invite-pass'); if(el) el.focus(); }, 60);
+  bdosAutoFocus('invite-pass');
 }
 async function submitInvite(token){
   const a = document.getElementById('invite-pass').value, b = document.getElementById('invite-pass2').value;

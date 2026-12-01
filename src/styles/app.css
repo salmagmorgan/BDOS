@@ -294,7 +294,7 @@ tr.row{cursor:pointer;}
 .field{margin-bottom:14px;}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-3);margin-bottom:6px;}
-input[type=text],input[type=number],input[type=date],input[type=url],textarea,select.input{
+input[type=text],input[type=number],input[type=date],input[type=url],input[type=email],input[type=password],input[type=search],textarea,select.input{
   width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--text-1);
   padding:9px 11px;border-radius:7px;font-size:13px;outline:none;font-family:inherit;
   transition:border-color .15s;
@@ -547,3 +547,38 @@ html{scroll-padding-top:env(safe-area-inset-top,0px);}
 /* Key titles in the TBC red (a lighter tint of --brick, readable on the dark background) */
 :root{--title-red:#F2565A;}
 .page-title, .panel-title, .hero-title{color:var(--title-red);}
+
+/* ===== Sign-in, owner setup and invite screens: bright, full page ===== */
+.auth-overlay{
+  position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow:auto;
+  background:
+    radial-gradient(1100px 620px at 85% -10%, #E4E1FA 0%, transparent 60%),
+    radial-gradient(900px 520px at -5% 110%, #FCE1E2 0%, transparent 60%),
+    #F6F6FB;
+}
+.auth-overlay, .auth-overlay *{cursor:auto !important;}
+.auth-overlay button, .auth-overlay a{cursor:pointer !important;}
+body:has(.auth-overlay) #custom-cursor{display:none;}
+.auth-overlay .auth-card{
+  --text-1:#1A1A2E; --text-2:#3D4160; --text-3:#6B6F8A; --amber:#C0262C; --parchment:#1A1A2E;
+  width:500px;max-width:100%;max-height:none;overflow:visible;
+  background:#FFFFFF;border:1px solid #E3E3EF;border-radius:20px;
+  box-shadow:0 30px 70px -30px rgba(43,45,110,.35);padding:34px 36px 30px;color:var(--text-1);
+}
+.auth-brand{display:flex;align-items:center;gap:14px;margin-bottom:24px;}
+.auth-brand img{width:54px;height:54px;border-radius:13px;box-shadow:0 8px 20px -8px rgba(43,45,110,.5);}
+.auth-app{font-family:var(--font-display);font-weight:800;font-size:23px;letter-spacing:.08em;color:#2B2D6E;line-height:1.1;}
+.auth-org{font-size:12.5px;color:#6B6F8A;margin-top:3px;}
+.auth-overlay .modal-title{font-size:21px;font-weight:700;color:#1A1A2E;margin-bottom:18px;}
+.auth-overlay .field{margin-bottom:16px;}
+.auth-overlay label{font-size:12px;letter-spacing:.04em;color:#4A4E6A;font-weight:600;margin-bottom:7px;}
+.auth-overlay input[type=text], .auth-overlay input[type=email], .auth-overlay input[type=password]{
+  width:100%;background:#FFFFFF;border:1.5px solid #D5D6E6;color:#1A1A2E;padding:13px 15px;font-size:15px;border-radius:11px;
+}
+.auth-overlay input::placeholder{color:#9A9DB5;}
+.auth-overlay input:focus{border-color:#6C68D6;box-shadow:0 0 0 3px rgba(108,104,214,.18);}
+.auth-overlay input[readonly]{background:#F3F3F9;color:#4A4E6A;}
+.auth-submit{width:100%;justify-content:center;padding:13px 16px;font-size:15px;border-radius:11px;margin-top:4px;}
+.auth-error{color:#C0262C;font-size:13.5px;min-height:20px;margin:2px 0 10px;}
+.auth-note{font-size:12.5px;color:#6B6F8A;line-height:1.6;margin-top:16px;}
+@media (max-width:520px){ .auth-overlay .auth-card{padding:26px 20px 22px;border-radius:16px;} .auth-overlay .field-row{grid-template-columns:1fr;} }
