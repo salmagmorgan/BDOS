@@ -179,7 +179,7 @@ function onGlobalSearchOld(v){
   }
 }
 
-function setView(v){ state.view = v; state.search=''; state.searchOpen=false; state.yearMenuOpen=false; render(); }
+function setView(v){ if(v!==state.view) state.historicalCompare = false; state.view = v; state.search=''; state.searchOpen=false; state.yearMenuOpen=false; render(); }
 function toggleYearMenu(e){ if(e) e.stopPropagation(); state.yearMenuOpen = !state.yearMenuOpen; renderTopbar(); }
 function selectYear(y){ state.yearMenuOpen = false; if(Number(y)===CURRENT_YEAR()){ renderTopbar(); return; } switchActiveYear(y); }
 function yearChipHTML(){
