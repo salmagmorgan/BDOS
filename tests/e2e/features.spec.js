@@ -497,3 +497,60 @@ test('on a phone, tapping Won opens every won proposal', async ({ browser }) => 
   }
   await context.close();
 });
+
+test('a retainer client is added with start and end months, its value split equally across them', async ({ page, request, context }) => {
+  const errors = trackErrors(page);
+  await signIn(page);
+  const before = await page.evaluate(() => hitStats(state.opportunities.filter((o) => oppYear(o) === 2026)));
+  await page.evaluate(() => setView('pipeline'));
+  await page.getByRole('button', { name: 'New Proposal' }).click();
+  await page.locator('.kind-opt', { hasText: 'Retainer client' }).click();
+  await expect(page.locator('#opp-modal-title')).toHaveText('New Retainer Client');
+  await expect(page.locator('#f-stage')).toHaveValue('Won');
+  await expect(page.locator('#close-field')).toBeHidden();
+  await page.fill('#f-name', 'E2E Monthly Advisory');
+  await page.fill('#f-client', 'E2E Retainer Co');
+  await page.fill('#f-ret-start', '2026-07');
+  await page.fill('#f-ret-end', '2027-06');
+  await page.fill('#f-value', '1200000');
+  await expect(page.locator('#ret-preview')).toContainText('12 months');
+  await expect(page.locator('#ret-preview')).toContainText('2026: £600K');
+  await page.getByRole('button', { name: 'Add Retainer' }).click();
+  await settled(page);
+
+  const saved = (await serverValue(request, context, 'bdos:opportunities')).find((o) => o.name === 'E2E Monthly Advisory');
+  expect(saved).toMatchObject({ kind: 'retainer', retainerStart: '2026-07', retainerEnd: '2027-06', value: 1200000, stage: 'Won', expectedCloseDate: '2026-07-01' });
+  const r = await page.evaluate((id) => {
+    const o = state.opportunities.find((x) => x.id === id);
+    return { y26: oppValueInYear(o, 2026), y27: oppValueInYear(o, 2027), monthly: retainerMonthly(o),
+      hs: hitStats(state.opportunities.filter((x) => oppYear(x) === 2026)), split: kindSplitStats(2026).map((k) => [k.kind, k.hs.sent, k.hs.won]) };
+  }, saved.id);
+  expect(r).toMatchObject({ y26: 600000, y27: 600000, monthly: 100000 });
+  expect(r.hs.sent).toBe(before.sent + 1);
+  expect(r.hs.won).toBe(before.won + 1);
+  expect(r.split.find((k) => k[0] === 'retainer')).toEqual(['retainer', 1, 1]);
+
+  // the pipeline marks it and can show retainers alone
+  await page.locator('select[aria-label="Proposals or retainers"]').selectOption('retainer');
+  await expect(page.locator('#view-root tbody tr.row')).toHaveCount(1);
+  await expect(page.locator('#view-root tbody tr.row')).toContainText('retainer');
+  await page.locator('select[aria-label="Proposals or retainers"]').selectOption('All');
+
+  // the comparison panel on the Executive Center opens the retainers behind its numbers
+  await page.evaluate(() => setView('dashboard'));
+  const panel = page.locator('.kind-split');
+  await expect(panel).toContainText('Proposals vs. Retainers');
+  await panel.locator('tbody tr', { hasText: 'Won' }).first().locator('td').nth(2).click();
+  await expect(page.locator('.drill-modal tbody tr.row')).toHaveCount(1);
+  await page.locator('.drill-modal .close-x').click();
+
+  // editing keeps it a retainer, and keeps fields the form doesn't show
+  await page.evaluate((id) => { state.opportunities.find((x) => x.id === id).addedAt = 123; openOppModal(id); }, saved.id);
+  await expect(page.locator('input[name="f-kind"][value="retainer"]')).toBeChecked();
+  await page.fill('#f-ret-end', '2026-12');
+  await page.getByRole('button', { name: 'Save Changes' }).click();
+  expect(await page.evaluate((id) => { const o = state.opportunities.find((x) => x.id === id); return [oppValueInYear(o, 2026), o.addedAt]; }, saved.id)).toEqual([1200000, 123]);
+  await page.evaluate((id) => deleteOpp(id), saved.id);
+  await settled(page);
+  expect(errors).toEqual([]);
+});

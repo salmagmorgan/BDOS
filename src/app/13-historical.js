@@ -60,7 +60,7 @@ function renderHistorical(){
   const table = historicalProposalsHTML(y, yearOpps);
   const matrix = monthSectorHTML(y, yearOpps);
 
-  return `${yearChips}${officialPanel}${kpis}${matrix}${sectorPanel}${table}`;
+  return `${yearChips}${officialPanel}${kpis}${kindSplitPanelHTML(y)}${matrix}${sectorPanel}${table}`;
 }
 
 /* ---------- Compare years (by sector and by client) ---------- */

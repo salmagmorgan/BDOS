@@ -7,6 +7,7 @@ function filteredOpps(){
   if(f.owner!=='All') list = list.filter(o=>o.owner===f.owner);
   if(f.serviceLine!=='All') list = list.filter(o=>o.serviceLine===f.serviceLine);
   if(f.potential!=='All') list = list.filter(o=>nearestProbLevel(o.probability||STAGE_PROB[o.stage]||0)===f.potential);
+  if(f.kind && f.kind!=='All') list = list.filter(o=>oppKind(o)===f.kind);
   if(hasSearch()) list = list.filter(o=>searchMatches(oppHay(o)));
   return list;
 }
@@ -67,6 +68,11 @@ function renderPipelineBody(){
       <option value="All">All Owners</option>
       ${owners().map(o=>`<option value="${esc(o)}" ${f.owner===o?'selected':''}>${esc(o)}</option>`).join('')}
     </select>
+    <select class="select" onchange="setPipelineFilter('kind',this.value)" aria-label="Proposals or retainers">
+      <option value="All" ${(f.kind||'All')==='All'?'selected':''}>Proposals &amp; Retainers</option>
+      <option value="proposal" ${f.kind==='proposal'?'selected':''}>Proposals only</option>
+      <option value="retainer" ${f.kind==='retainer'?'selected':''}>Retainers only</option>
+    </select>
     <select class="select" onchange="setPipelineFilter('potential',this.value)">
       <option value="All" ${f.potential==='All'?'selected':''}>All Potential</option>
       ${Object.keys(PROB_LEVELS).map(lvl=>`<option value="${lvl}" ${f.potential===lvl?'selected':''}>${lvl} Potential</option>`).join('')}
@@ -121,17 +127,32 @@ function setPipelineMode(m){ state.pipelineMode=m; render(); }
 function setPipelineFilter(k,v){ state.pipelineFilters[k]=v; render(); }
 
 /* ---- Opportunity Modal (Add/Edit) ---- */
-function openOppModal(id, presetServiceLine, forceStage){
+function openOppModal(id, presetServiceLine, forceStage, presetKind){
   const editing = id ? state.opportunities.find(o=>o.id===id) : null;
   const o = editing || {id:uid('opp'),name:'',client:'',sector:SECTORS[0],serviceLine:presetServiceLine||SERVICE_LINES[0],stage:'Submitted',value:'',valueUSD:'',executionFees:'',country:'EGY',contractStatus:'',probability:STAGE_PROB['Submitted'],owner:'',createdDate:yearDefaultDate(),expectedCloseDate:'',notes:''};
   const displayStage = forceStage || o.stage;
   const showShare = (o.serviceLine==='Cross-Practice');
+  const ret = editing ? isRetainer(o) : presetKind==='retainer';
+  const thisMonth = new Date().toISOString().slice(0,7);
   document.getElementById('modal-root').innerHTML = `
   <div class="modal-overlay" onclick="if(event.target===this) closeModal()">
     <div class="modal">
-      <div class="modal-head"><div class="modal-title">${editing?(forceStage?'Complete &amp; Submit':'Edit Proposal'):'New Proposal'}</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
+      <div class="modal-head"><div class="modal-title" id="opp-modal-title">${editing?(forceStage?'Complete &amp; Submit':(ret?'Edit Retainer':'Edit Proposal')):(ret?'New Retainer Client':'New Proposal')}</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
       <div class="modal-body">
-        ${forceStage?`<div class="section-note" style="margin-bottom:14px;">Fill in the remaining details to submit this proposal — it will be logged straight into the Proposal Library.</div>`:''}        <div class="field"><label>Proposal Name</label><input type="text" id="f-name" value="${esc(o.name)}" placeholder="e.g. Retail Growth Strategy — Client X"></div>
+        ${forceStage?`<div class="section-note" style="margin-bottom:14px;">Fill in the remaining details to submit this proposal — it will be logged straight into the Proposal Library.</div>`:''}        <div class="field"><label>Type</label>
+          <div class="kind-toggle" role="radiogroup" aria-label="Type">
+            <label class="kind-opt"><input type="radio" name="f-kind" value="proposal" ${ret?'':'checked'} onchange="oppKindChanged(${editing?'true':'false'})"><span>Proposal</span></label>
+            <label class="kind-opt"><input type="radio" name="f-kind" value="retainer" ${ret?'checked':''} onchange="oppKindChanged(${editing?'true':'false'})"><span>Retainer client</span></label>
+          </div>
+        </div>
+        <div id="retainer-fields" style="display:${ret?'block':'none'}">
+          <div class="field-row">
+            <div class="field"><label for="f-ret-start">Start month</label><input type="month" id="f-ret-start" value="${esc((o.retainerStart||thisMonth).slice(0,7))}" oninput="updateRetainerPreview()"></div>
+            <div class="field"><label for="f-ret-end">End month</label><input type="month" id="f-ret-end" value="${esc((o.retainerEnd||'').slice(0,7))}" oninput="updateRetainerPreview()"></div>
+          </div>
+          <div class="section-note" id="ret-preview" style="margin:-4px 0 14px;"></div>
+        </div>
+        <div class="field"><label id="f-name-label">${ret?'Retainer name':'Proposal Name'}</label><input type="text" id="f-name" value="${esc(o.name)}" placeholder="e.g. Retail Growth Strategy — Client X"></div>
         <div class="field-row">
           <div class="field"><label>Client</label><input type="text" id="f-client" value="${esc(o.client)}" placeholder="Client name"></div>
           <div class="field"><label>Category / Industry</label><select class="input" id="f-sector">${SECTORS.map(s=>`<option ${o.sector===s?'selected':''}>${s}</option>`).join('')}</select></div>
@@ -145,7 +166,7 @@ function openOppModal(id, presetServiceLine, forceStage){
           <div class="field"><label>Pulse Share (%)</label><input type="number" id="f-pulse-share" min="0" max="100" value="${o.pulseShare||''}" placeholder="0"></div>
         </div>
         <div class="field-row">
-          <div class="field"><label>Value (EGP)</label><input type="number" id="f-value" value="${o.value}" placeholder="0"></div>
+          <div class="field"><label id="f-value-label">${ret?'Total contract value (EGP)':'Value (EGP)'}</label><input type="number" id="f-value" value="${o.value}" placeholder="0" oninput="updateRetainerPreview()"></div>
           <div class="field"><label>Value ($)</label><input type="number" id="f-value-usd" value="${o.valueUSD||''}" placeholder="Optional"></div>
         </div>
         <div class="field-row">
@@ -156,7 +177,7 @@ function openOppModal(id, presetServiceLine, forceStage){
           <div class="field"><label>Responsible Person</label><input type="text" id="f-owner" value="${esc(o.owner)}" placeholder="BD lead / caliber" list="owner-list">
             <datalist id="owner-list">${owners().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
           </div>
-          <div class="field"><label>Month / Expected Close</label><input type="date" id="f-close" value="${o.expectedCloseDate||''}"></div>
+          <div class="field" id="close-field" style="display:${ret?'none':'block'}"><label>Month / Expected Close</label><input type="date" id="f-close" value="${o.expectedCloseDate||''}"></div>
         </div>
         <div class="field" id="prob-field-wrap" style="display:${(displayStage==='Won'||displayStage==='Lost')?'none':'block'}">
           <label>Win Probability</label>
@@ -170,16 +191,52 @@ function openOppModal(id, presetServiceLine, forceStage){
       <div class="modal-foot">
         ${editing?`<button class="btn btn-danger" onclick="deleteOpp('${o.id}')">Delete</button>`:''}
         <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="saveOpp('${o.id}', ${editing?'true':'false'})">${editing?'Save Changes':'Add Proposal'}</button>
+        <button class="btn btn-primary" id="opp-save-btn" onclick="saveOpp('${o.id}', ${editing?'true':'false'})">${editing?'Save Changes':(ret?'Add Retainer':'Add Proposal')}</button>
       </div>
     </div>
   </div>`;
+  if(ret && !editing){ const st = document.getElementById('f-stage'); if(st && !forceStage){ st.value = 'Won'; st.onchange(); } }
+  updateRetainerPreview();
+}
+function selectedOppKind(){ const r = document.querySelector('input[name="f-kind"]:checked'); return r ? r.value : 'proposal'; }
+function oppKindChanged(editing){
+  const ret = selectedOppKind()==='retainer';
+  const show = (id, on, how) => { const el = document.getElementById(id); if(el) el.style.display = on ? (how||'block') : 'none'; };
+  show('retainer-fields', ret); show('close-field', !ret);
+  const set = (id, txt) => { const el = document.getElementById(id); if(el) el.textContent = txt; };
+  set('f-name-label', ret ? 'Retainer name' : 'Proposal Name');
+  set('f-value-label', ret ? 'Total contract value (EGP)' : 'Value (EGP)');
+  if(!editing){
+    set('opp-modal-title', ret ? 'New Retainer Client' : 'New Proposal');
+    set('opp-save-btn', ret ? 'Add Retainer' : 'Add Proposal');
+    // A retainer being added is usually signed already; a new proposal starts as submitted.
+    const st = document.getElementById('f-stage');
+    if(st){ st.value = ret ? 'Won' : 'Submitted'; st.onchange(); }
+  }
+  updateRetainerPreview();
+}
+function updateRetainerPreview(){
+  const box = document.getElementById('ret-preview'); if(!box) return;
+  const start = (document.getElementById('f-ret-start')||{}).value, end = (document.getElementById('f-ret-end')||{}).value;
+  const total = Number((document.getElementById('f-value')||{}).value)||0;
+  if(!start || !end){ box.textContent = 'Pick the start and end month. The total contract value is split equally across the months.'; return; }
+  if(end < start){ box.innerHTML = '<span style="color:var(--brick)">The end month is before the start month.</span>'; return; }
+  const tmp = {kind:'retainer', retainerStart:start, retainerEnd:end, value:total};
+  const n = retainerMonthList(tmp).length, byYear = {};
+  retainerMonthList(tmp).forEach(ym=>{ const y = yearOf(ym); byYear[y] = (byYear[y]||0) + total/n; });
+  box.innerHTML = `${n} month${n===1?'':'s'} · <b>${fmtMoney(total/n)}</b> a month` + (Object.keys(byYear).length>1 || total ? ' · ' + Object.entries(byYear).map(([y,v])=>`${y}: ${fmtMoney(v)}`).join(' · ') : '');
 }
 function closeModal(){ document.getElementById('modal-root').innerHTML=''; }
 
 function saveOpp(id, editing){
   const name = document.getElementById('f-name').value.trim();
-  if(!name){ showToast('Proposal name is required'); return; }
+  const kind = selectedOppKind();
+  if(!name){ showToast(kind==='retainer' ? 'Retainer name is required' : 'Proposal name is required'); return; }
+  const retStart = (document.getElementById('f-ret-start')||{}).value || '', retEnd = (document.getElementById('f-ret-end')||{}).value || '';
+  if(kind==='retainer'){
+    if(!retStart || !retEnd){ showToast('Pick the retainer start and end month'); return; }
+    if(retEnd < retStart){ showToast('The end month is before the start month'); return; }
+  }
   const rec = {
     id, name,
     client: document.getElementById('f-client').value.trim(),
@@ -200,14 +257,19 @@ function saveOpp(id, editing){
     contractStatus: document.getElementById('f-contract-status').value.trim(),
     consultingShare: Number(document.getElementById('f-consulting-share').value)||0,
     pulseShare: Number(document.getElementById('f-pulse-share').value)||0,
-    expectedCloseDate: document.getElementById('f-close').value,
+    expectedCloseDate: kind==='retainer' ? retStart+'-01' : document.getElementById('f-close').value,
     notes: document.getElementById('f-notes').value.trim(),
-    createdDate: editing ? (state.opportunities.find(o=>o.id===id)||{}).createdDate : yearDefaultDate()
+    createdDate: editing ? (state.opportunities.find(o=>o.id===id)||{}).createdDate : (kind==='retainer' ? retStart+'-01' : yearDefaultDate()),
+    kind,
+    retainerStart: kind==='retainer' ? retStart : '',
+    retainerEnd: kind==='retainer' ? retEnd : ''
   };
+  if(kind==='retainer') rec.phasing = null;   // a retainer's own months replace any fee split
   if(editing){
     const idx = state.opportunities.findIndex(o=>o.id===id);
     const prevStage = state.opportunities[idx].stage;
-    state.opportunities[idx] = rec;
+    // Keep what the form doesn't show (fee split, department amounts, when it was added, links).
+    state.opportunities[idx] = Object.assign({}, state.opportunities[idx], rec);
     if(prevStage!==rec.stage){
       logActivity(rec.stage==='Won'?'win':rec.stage==='Lost'?'loss':'update', `<b>${esc(rec.name)}</b> moved to <b>${esc(stageLabel(rec.stage))}</b>`);
     } else {
@@ -216,7 +278,9 @@ function saveOpp(id, editing){
   } else {
     rec.addedAt = Date.now();
     state.opportunities.unshift(rec);
-    logActivity('create', `<b>${esc(rec.name)}</b> added to pipeline (${esc(rec.stage)})`);
+    logActivity('create', kind==='retainer'
+      ? `Retainer client <b>${esc(rec.name)}</b> added (${esc(retainerLabel(rec))})`
+      : `<b>${esc(rec.name)}</b> added to pipeline (${esc(rec.stage)})`);
   }
   saveKey('bdos:opportunities', state.opportunities);
 
@@ -225,7 +289,7 @@ function saveOpp(id, editing){
     const {proposal, created} = ensureProposalForOpp(rec);
     if(created){
       logActivity('proposal', `<b>${esc(rec.name)}</b> was logged to the Proposal Library`);
-      jumpToProposal = proposal.id;
+      if(kind!=='retainer') jumpToProposal = proposal.id;
     }
   }
 
@@ -236,7 +300,7 @@ function saveOpp(id, editing){
     requestAnimationFrame(()=> openProposalDrawer(jumpToProposal));
   } else {
     render();
-    showToast(editing?'Proposal updated':'Proposal added');
+    showToast(kind==='retainer' ? (editing?'Retainer updated':'Retainer client added') : (editing?'Proposal updated':'Proposal added'));
   }
 }
 function deleteOpp(id){
@@ -346,7 +410,7 @@ function openOppDrawer(id, fromList){
       <div class="close-x" onclick="closeDrawer()">${ICONS.x}</div>
     </div>
     <div class="modal-body">
-      <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${stagePill(o.stage)}<span class="pill pill-neutral drill" onclick="drill(${esc(JSON.stringify({title:(o.sector||'Other')+' proposals in '+oppYear(o), sector:o.sector||'Other', year:oppYear(o)}))})">${esc(o.sector||'—')}</span>${o.serviceLine?`<span class="pill pill-neutral drill" onclick="drill(${esc(JSON.stringify({title:o.serviceLine+' proposals in '+oppYear(o), serviceLine:o.serviceLine, year:oppYear(o)}))})">${esc(o.serviceLine)}</span>`:'<span class="pill pill-neutral">—</span>'}</div>
+      <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${stagePill(o.stage)}${isRetainer(o)?`<span class="pill pill-neutral drill retainer-pill" onclick="drill(${esc(JSON.stringify({title:'Retainer clients in '+oppYear(o), kind:'retainer', year:oppYear(o)}))})">↻ Retainer</span>`:''}<span class="pill pill-neutral drill" onclick="drill(${esc(JSON.stringify({title:(o.sector||'Other')+' proposals in '+oppYear(o), sector:o.sector||'Other', year:oppYear(o)}))})">${esc(o.sector||'—')}</span>${o.serviceLine?`<span class="pill pill-neutral drill" onclick="drill(${esc(JSON.stringify({title:o.serviceLine+' proposals in '+oppYear(o), serviceLine:o.serviceLine, year:oppYear(o)}))})">${esc(o.serviceLine)}</span>`:'<span class="pill pill-neutral">—</span>'}</div>
       <div class="grid-3" style="margin-bottom:18px;">
         <div class="kpi-card" style="padding:12px;"><div class="kpi-label" style="margin-bottom:4px;">Value</div><div style="font-family:var(--font-mono);font-size:16px;color:var(--parchment)">${fmtOppValue(o)}</div></div>
         <div class="kpi-card" style="padding:12px;"><div class="kpi-label" style="margin-bottom:4px;">Potential</div><div style="font-family:var(--font-mono);font-size:16px;color:var(--parchment)">${nearestProbLevel(o.probability||0)}</div></div>
@@ -372,13 +436,14 @@ function openOppDrawer(id, fromList){
           <button class="btn btn-ghost btn-sm" onclick="closeDrawer();openCrossPracticeSplitModal('${o.id}', false)">${hasDeptSplit(o)?'Edit':'Add'} Split</button>
         </div>
       </div>
-      <div class="field">
+      ${isRetainer(o) ? `<div class="field"><label>Retainer</label><div style="font-size:13px;">${esc(retainerLabel(o))}</div>
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:4px;">${Object.entries(retainerMonthList(o).reduce((a,ym)=>{ const y=yearOf(ym); a[y]=(a[y]||0)+retainerMonthly(o); return a; },{})).map(([y,v])=>`Counts ${fmtMoney(v)} in ${y}`).join(' · ')}</div></div>` : `<div class="field">
         <label>Fee Phasing (which period each part counts in)</label>
         <div style="font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
           ${isPhased(o) ? `<span>${o.phasing.map(p=>`<b>Q${p.q} ${p.year}</b> ${Math.round(p.pct*10)/10}% (${fmtMoney((Number(o.value)||0)*p.pct/100)})`).join(' · ')}</span>` : `<span style="color:var(--text-3);">Counted in full in ${oppYear(o)||'its year'}.</span>`}
           <button class="btn btn-ghost btn-sm" onclick="closeDrawer();openPhasingModal('${o.id}', false)">${isPhased(o)?'Edit':'Split'} fee</button>
         </div>
-      </div>
+      </div>`}
       ${o.country && o.country!=='EGY' ? `<div class="field"><label>Country</label><div style="font-size:13px;">${esc(o.country)}</div></div>` : ''}
       ${o.contractStatus?`<div class="field"><label>Contract Status &amp; Formulation</label><div style="font-size:12.5px;color:var(--text-2);line-height:1.6;white-space:pre-wrap;">${esc(o.contractStatus)}</div></div>`:''}
       ${o.notes?`<div class="field"><label>Notes</label><div style="font-size:12.5px;color:var(--text-2);line-height:1.6;white-space:pre-wrap;">${esc(o.notes)}</div></div>`:''}

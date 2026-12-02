@@ -511,6 +511,7 @@ function renderAnalyticsBody(){
   const quarterPie = pieBlock(qs.map((q,i)=>({label:q.label, drill:{title:`Won in ${q.label}, all years`, quarter:i+1, stage:'Won'}, value:q.avgWon, color:['#6C68D6','#4FC98A','#F47381','#8B87E0'][i], tipHtml:tipHTML(`${q.label} — ${fmtMoney(q.avgWon)} average`, [['Share of the year\'s won value', (qTotal?Math.round(q.avgWon/qTotal*100):0)+'%'],['Years averaged', q.years],['Commissioned (all years)', q.won]], 'Average won value per year in this quarter, across every year on record. A part-finished year only counts quarters it has completed.')})), {size:190, donut:0.5, legendFmt:fmtMoney});
 
   return `
+  ${kindSplitPanelHTML(focus)}
   <div class="panel">
     <div class="panel-head"><div><div class="panel-title">Hit Rate Analysis</div><div class="panel-title-sm">Commissioned proposals ÷ all proposals sent — by number and by value, this year and back</div></div></div>
     <div style="display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:26px;align-items:start;">

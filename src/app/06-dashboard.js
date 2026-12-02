@@ -252,6 +252,7 @@ function renderDashboard(){
       </div>
       <div>
         ${gauge}
+        ${kindSplitPanelHTML(CURRENT_YEAR())}
         ${recentActivity}
       </div>
     </div>

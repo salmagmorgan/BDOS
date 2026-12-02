@@ -184,6 +184,12 @@ Most numbers in BDOS open the proposals behind them: the summary and cards on th
 
 In a proposal's details, the client name lists every proposal for that client, the owner lists everything they own, the sector and department tags list that year's proposals in them, and "Discussed in BD meetings" links to each meeting that had it on the agenda. On a meeting, the client and owner of each item work the same way.
 
+## Retainer clients
+
+In the New Proposal form, choose Retainer client at the top (or press New Retainer in the Opportunity Pipeline). A retainer has a start month, an end month and a total contract value. The total is split equally across the months, both ends included, and each month counts toward the year it falls in, so a 12-month retainer from July 2026 counts half in 2026 and half in 2027. A new retainer starts as Commissioned; change the status if it is still being pitched.
+
+Retainers count in the hit rate, the totals and every chart, once, in their start year. The Proposals vs. Retainers panel on the Executive Center, in Performance & Analytics and in Historical Business compares the two: sent, value sent, won, won value, hit rate and the revenue counting in the year. The pipeline filter can show proposals only or retainers only, and retainers carry a "retainer" tag showing the months and the monthly amount.
+
 ## Page links and the Back button
 
 Each page has its own address, such as `#/pipeline`, `#/meetings/<id>`, `#/historical/2025` or `#/historical/compare`. The browser's Back and Forward buttons move between pages, a reload keeps you on the same page, and the link button at the top right copies the address of the page you're on, so you can send a colleague straight to a meeting or a year.

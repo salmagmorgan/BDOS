@@ -1,7 +1,8 @@
 /* ===================== DRILL-DOWN: every number opens the proposals behind it ===================== */
 // A spec is a plain object of filters, so it can sit in an onclick attribute and in the page address:
 //   {title, year, years:[..], stage:'Won'|'Lost'|'Submitted'|'decided', sector, owner, client, serviceLine,
-//    country ('EGY', or '!EGY' for everything outside Egypt), month (1-12), quarter (1-4), minValue, ids:[..]}
+//    country ('EGY', or '!EGY' for everything outside Egypt), month (1-12), quarter (1-4), minValue,
+//    kind ('proposal' or 'retainer'), ids:[..]}
 function drillMatch(o, s){
   if(s.ids) return s.ids.includes(o.id);
   if(s.year!=null && oppYear(o)!==Number(s.year)) return false;
@@ -20,6 +21,7 @@ function drillMatch(o, s){
   }
   if(s.month!=null && oppMonth(o)!==Number(s.month)) return false;
   if(s.quarter!=null && Math.ceil((oppMonth(o)||0)/3)!==Number(s.quarter)) return false;
+  if(s.kind!=null && oppKind(o)!==s.kind) return false;
   if(s.minValue!=null && (Number(o.value)||0)<Number(s.minValue)) return false;
   return true;
 }
@@ -73,7 +75,7 @@ function drill(spec, sort){
         ${list.length ? `<div class="table-wrap"><table class="drill-table"><thead><tr><th>Proposal</th><th>Client</th><th>Owner</th><th>Sector</th><th>Stage</th><th>Value</th><th>Date</th></tr></thead><tbody>
           ${list.map(o=>`<tr class="row" onclick="openOppDrawer('${o.id}', true)">
             <td><b>${esc(o.name)}</b></td><td>${esc(o.client||'—')}</td><td>${esc(o.owner||'—')}</td><td>${esc(o.sector||'Other')}</td>
-            <td>${stagePill(o.stage)}</td><td style="font-family:var(--font-mono);white-space:nowrap;">${fmtOppValue(o)}</td><td style="white-space:nowrap;">${fmtDate(o.expectedCloseDate||o.createdDate)}</td></tr>`).join('')}
+            <td>${stagePill(o.stage)}</td><td style="font-family:var(--font-mono);white-space:nowrap;">${fmtOppValue(o)}${phaseBadge(o)}</td><td style="white-space:nowrap;">${fmtDate(o.expectedCloseDate||o.createdDate)}</td></tr>`).join('')}
         </tbody></table></div>` : `<div class="empty" style="padding:24px 10px;"><div class="empty-sub">No proposals match.</div></div>`}
       </div>
     </div>
@@ -84,8 +86,9 @@ function drillBack(){ if(state.drillSpec) drill(state.drillSpec); else closeDraw
 function exportDrillExcel(){
   const spec = state.drillSpec; if(!spec) return;
   const rows = drillList(spec).map(o=>({Proposal:o.name, Client:o.client||'', Owner:o.owner||'', Sector:o.sector||'Other',
-    Department:o.serviceLine||'', Stage:o.stage, 'Value (EGP)':Number(o.value)||0, 'Value ($)':Number(o.valueUSD)||0,
-    Date:o.expectedCloseDate||o.createdDate||'', Country:o.country||'', Notes:o.notes||''}));
+    Type:isRetainer(o)?'Retainer':'Proposal', Department:o.serviceLine||'', Stage:o.stage, 'Value (EGP)':Number(o.value)||0, 'Value ($)':Number(o.valueUSD)||0,
+    Date:o.expectedCloseDate||o.createdDate||'', 'Retainer start':isRetainer(o)?o.retainerStart:'', 'Retainer end':isRetainer(o)?o.retainerEnd:'',
+    'Per month (EGP)':isRetainer(o)?Math.round(retainerMonthly(o)):'', Country:o.country||'', Notes:o.notes||''}));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Proposals');
   const out = XLSX.write(wb, {bookType:'xlsx', type:'array'});
@@ -102,4 +105,46 @@ function openMeetingFromDrawer(id){
   document.body.classList.remove('nav-open');
   state.view = 'meetings'; state.meetingId = id; state.search = '';
   render(); window.scrollTo(0,0);
+}
+
+/* ---------- Proposals vs. retainers ---------- */
+// Sent, won and hit rate count each record once, in its start year. "Counts in <year>" is revenue:
+// for retainers, the months of the contract that fall in that year, whenever it started.
+function kindSplitStats(year){
+  const earned = wonRevenueOpps(year);
+  return ['proposal','retainer'].map(kind=>{
+    const list = state.opportunities.filter(o=>oppYear(o)===year && oppKind(o)===kind);
+    const rev = earned.filter(x=>oppKind(x.o)===kind);
+    return {kind, list, hs:hitStats(list), revenue:rev.reduce((s,x)=>s+x.value,0), revIds:rev.map(x=>x.o.id)};
+  });
+}
+function kindSplitPanelHTML(year){
+  const [p, r] = kindSplitStats(year);
+  const all = hitStats(p.list.concat(r.list)), revAll = p.revenue + r.revenue;
+  const name = {proposal:'Proposals', retainer:'Retainers'};
+  const cell = (txt, spec) => `<td ${spec?drillClick(spec):''} style="font-family:var(--font-mono);white-space:nowrap;">${txt}</td>`;
+  const spec = (kind, extra, title) => Object.assign({title, year}, kind?{kind}:{}, extra||{});
+  const row = (label, f, specFor) => `<tr><td style="color:var(--text-2);">${label}</td>${[p,r].map(k=>cell(f(k.hs,k), specFor(k.kind, k))).join('')}${cell(f(all,{revenue:revAll, revIds:p.revIds.concat(r.revIds)}), specFor(null, {revIds:p.revIds.concat(r.revIds)}))}</tr>`;
+  const pct = v => v==null ? '—' : v+'%';
+  const share = revAll ? Math.round(p.revenue/revAll*100) : 0;
+  return `
+  <div class="panel kind-split">
+    <div class="panel-head"><div><div class="panel-title">Proposals vs. Retainers</div><div class="panel-title-sm">${year} · both count in the hit rate and the totals</div></div>
+      ${canEdit()?`<button class="btn btn-ghost btn-sm" onclick="setView('pipeline');openOppModal(null,null,null,'retainer')">↻ Add retainer</button>`:''}</div>
+    <div class="table-wrap"><table class="kind-split-table">
+      <thead><tr><th></th><th>Proposals</th><th>Retainers</th><th>Total</th></tr></thead>
+      <tbody>
+        ${row('Sent', h=>h.sent, k=>spec(k, null, `${k?name[k]:'Proposals and retainers'} in ${year}`))}
+        ${row('Value sent', h=>fmtMoney(h.sentVal), k=>spec(k, null, `${k?name[k]:'Proposals and retainers'} in ${year}`))}
+        ${row('Won', h=>h.won, k=>spec(k, {stage:'Won'}, `${k?name[k]:'Proposals and retainers'} won in ${year}`))}
+        ${row('Won value', h=>fmtMoney(h.wonVal), k=>spec(k, {stage:'Won'}, `${k?name[k]:'Proposals and retainers'} won in ${year}`))}
+        ${row('Hit rate (number / value)', h=>`${pct(h.vol)} / ${pct(h.val)}`, k=>spec(k, {stage:'decided'}, `${k?name[k]:'Proposals and retainers'} decided in ${year}`))}
+        ${row(`Revenue counting in ${year}`, (h,k)=>fmtMoney(k.revenue), (kind,k)=>({title:`${kind?name[kind]:'Revenue'} counting in ${year}`, ids:k.revIds}))}
+      </tbody>
+    </table></div>
+    <div class="kind-split-bar" ${tipAttr(`Revenue counting in ${year}`, [['Proposals', fmtMoney(p.revenue)+' ('+share+'%)'],['Retainers', fmtMoney(r.revenue)+' ('+(revAll?100-share:0)+'%)']], 'Retainers count the months of the contract that fall in this year.')}>
+      <div style="width:${revAll?share:50}%;background:#6C68D6;"></div><div style="width:${revAll?100-share:50}%;background:#4FC98A;"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-3);margin-top:5px;"><span>Proposals ${revAll?share+'%':'—'}</span><span>Retainers ${revAll?(100-share)+'%':'—'}</span></div>
+  </div>`;
 }

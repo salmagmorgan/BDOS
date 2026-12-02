@@ -52,10 +52,24 @@ function deptContribution(o){
 }
 // A commissioned project's fee can be phased across quarters (and years): o.phasing = [{year, q, pct}] summing to 100.
 // Revenue (targets, department totals, reports) counts each part in the period it is earned; the proposal itself stays in its original year.
-function isPhased(o){ return !!(o.phasing && o.phasing.length); }
+function isPhased(o){ return !isRetainer(o) && !!(o.phasing && o.phasing.length); }
+// A retainer client: o.kind='retainer', o.retainerStart / o.retainerEnd as 'YYYY-MM', o.value = the total contract value.
+// The total is spread equally over every month from start to end (both included), and each month's
+// share counts toward the year it falls in. For the hit rate and totals it counts once, in its start year.
+const RETAINER_MONTH_RE = /^\d{4}-\d{2}/;
+function isRetainer(o){ return !!o && o.kind==='retainer' && RETAINER_MONTH_RE.test(o.retainerStart||'') && RETAINER_MONTH_RE.test(o.retainerEnd||''); }
+function oppKind(o){ return isRetainer(o) ? 'retainer' : 'proposal'; }
+function retainerMonthList(o){ return isRetainer(o) ? retainerMonths({start:o.retainerStart.slice(0,7), end:o.retainerEnd.slice(0,7)}) : []; }
+function retainerMonthly(o){ const n = retainerMonthList(o).length; return n ? (Number(o.value)||0)/n : 0; }
+function fmtMonthYear(ym){ const [y,m] = String(ym||'').split('-').map(Number); return (y && m) ? `${MONTH_LABELS[m-1]} ${y}` : '—'; }
+function retainerLabel(o){ const n = retainerMonthList(o).length; return `${fmtMonthYear(o.retainerStart)} to ${fmtMonthYear(o.retainerEnd)} · ${n} month${n===1?'':'s'} · ${fmtMoney(retainerMonthly(o))} a month`; }
 function quarterMonths(y,q){ return [0,1,2].map(i=>`${y}-${String((q-1)*3+i+1).padStart(2,'0')}`); }
 function oppMonthParts(o){
   const v = Number(o.value)||0;
+  if(isRetainer(o)){
+    const months = retainerMonthList(o);
+    if(months.length) return months.map(ym=>({ym, amount:v/months.length}));
+  }
   if(isPhased(o)){
     const out = [];
     o.phasing.forEach(p=>{ const amt = v*(Number(p.pct)||0)/100; quarterMonths(p.year,p.q).forEach(ym=>out.push({ym, amount:amt/3})); });
@@ -73,6 +87,11 @@ function wonRevenueOpps(y){   // commissioned deals with the share of their fee 
 }
 function phasingLabel(o){ return isPhased(o) ? o.phasing.map(p=>`Q${p.q} ${p.year} ${Math.round(p.pct*10)/10}%`).join(' · ') : ''; }
 function phaseBadge(o){
+  if(isRetainer(o)){
+    const n = retainerMonthList(o).length, byYear = {};
+    retainerMonthList(o).forEach(ym=>{ const y = yearOf(ym); byYear[y] = (byYear[y]||0) + retainerMonthly(o); });
+    return ` <span class="role-tag retainer-tag" ${tipAttr('Retainer client', [['Runs', `${fmtMonthYear(o.retainerStart)} to ${fmtMonthYear(o.retainerEnd)}`],['Months', n],['Each month', fmtMoney(retainerMonthly(o))]].concat(Object.entries(byYear).map(([y,v])=>[`Counts in ${y}`, fmtMoney(v)])), 'The total contract value is split equally across the months of the contract.')}>↻ retainer</span>`;
+  }
   if(!isPhased(o)) return '';
   const v = Number(o.value)||0;
   return ` <span class="role-tag" ${tipAttr('Fee split across periods', o.phasing.map(p=>[`Q${p.q} ${p.year}`, `${Math.round(p.pct*10)/10}% · ${fmtMoney(v*p.pct/100)}`]), 'Each part counts toward the target of the period it falls in.')}>⇄ split</span>`;
