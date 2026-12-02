@@ -79,7 +79,7 @@ function renderTopbar(){
       <button class="btn btn-ghost btn-sm refresh-btn link-btn" onclick="copyPageLink()" title="Copy a link to this page" aria-label="Copy a link to this page">${ICONS.link}</button>
       <button class="btn btn-ghost btn-sm refresh-btn" id="refresh-btn" onclick="refreshData()" title="Refresh: get the team's latest changes" aria-label="Refresh">${ICONS.refresh}</button>
       ${yearChipHTML()}
-      ${canEdit()&&state.view==='pipeline'?`<button class="btn btn-ghost btn-sm new-retainer-btn" onclick="openOppModal(null,null,null,'retainer')" title="Add a retainer client">↻ New Retainer</button><button class="btn btn-primary" onclick="openOppModal()">${ICONS.plus} New Proposal</button>`:''}
+      ${canEdit()&&(state.view==='pipeline'||state.view==='dashboard')?`<button class="btn btn-primary btn-new-prop" onclick="openOppModal()">${ICONS.plus} New Proposal</button><button class="btn btn-primary btn-retainer" onclick="openOppModal(null,null,null,'retainer')" title="Add a retainer client: start, end, value split month by month">${ICONS.plus} Add Retainer</button>`:''}
       ${canEdit()&&state.view==='prep'?`<button class="btn btn-primary" onclick="openPrepItemModal()">${ICONS.plus} Add Proposal in Preparation</button>`:''}
       ${canEdit()&&state.view==='library'?`<button class="btn btn-primary" onclick="openProposalModal()">${ICONS.plus} Log Proposal</button>`:''}
       ${canEdit()&&state.view==='team'?`<button class="btn btn-primary" onclick="openTeamModal()">${ICONS.plus} Add Team Member</button>`:''}

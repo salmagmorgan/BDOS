@@ -186,7 +186,9 @@ In a proposal's details, the client name lists every proposal for that client, t
 
 ## Retainer clients
 
-In the New Proposal form, choose Retainer client at the top (or press New Retainer in the Opportunity Pipeline). A retainer has a start month, an end month and a total contract value. The total is split equally across the months, both ends included, and each month counts toward the year it falls in, so a 12-month retainer from July 2026 counts half in 2026 and half in 2027. A new retainer starts as Commissioned; change the status if it is still being pitched.
+Press Add Retainer, next to New Proposal on the Executive Center and the Opportunity Pipeline (or choose Retainer client at the top of the New Proposal form). A retainer has a start month, an end month and a total contract value. The total is split equally across the months, both ends included, and each month counts toward the year it falls in, so a 12-month retainer from July 2026 counts half in 2026 and half in 2027. A new retainer starts as Commissioned; change the status if it is still being pitched.
+
+If the amounts change during the contract, tick "Adjust the amount month by month" and type the amount for any month. The total contract value then becomes the sum of the months. "Split equally again" spreads the current total evenly, and unticking the box goes back to an equal split of the total. From a retainer's details, Adjust months opens the same form.
 
 Retainers count in the hit rate, the totals and every chart, once, in their start year. The Proposals vs. Retainers panel on the Executive Center, in Performance & Analytics and in Historical Business compares the two: sent, value sent, won, won value, hit rate and the revenue counting in the year. The pipeline filter can show proposals only or retainers only, and retainers carry a "retainer" tag showing the months and the monthly amount.
 

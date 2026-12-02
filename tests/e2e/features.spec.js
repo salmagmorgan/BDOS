@@ -506,6 +506,9 @@ test('a retainer client is added with start and end months, its value split equa
   await page.getByRole('button', { name: 'New Proposal' }).click();
   await page.locator('.kind-opt', { hasText: 'Retainer client' }).click();
   await expect(page.locator('#opp-modal-title')).toHaveText('New Retainer Client');
+  await page.locator('.modal .close-x').click();
+  await page.locator('.topbar .btn-retainer').click();   // the button beside New Proposal
+  await expect(page.locator('#opp-modal-title')).toHaveText('New Retainer Client');
   await expect(page.locator('#f-stage')).toHaveValue('Won');
   await expect(page.locator('#close-field')).toBeHidden();
   await page.fill('#f-name', 'E2E Monthly Advisory');
@@ -515,7 +518,7 @@ test('a retainer client is added with start and end months, its value split equa
   await page.fill('#f-value', '1200000');
   await expect(page.locator('#ret-preview')).toContainText('12 months');
   await expect(page.locator('#ret-preview')).toContainText('2026: £600K');
-  await page.getByRole('button', { name: 'Add Retainer' }).click();
+  await page.locator('.modal-foot').getByRole('button', { name: 'Add Retainer' }).click();
   await settled(page);
 
   const saved = (await serverValue(request, context, 'bdos:opportunities')).find((o) => o.name === 'E2E Monthly Advisory');
@@ -544,8 +547,32 @@ test('a retainer client is added with start and end months, its value split equa
   await expect(page.locator('.drill-modal tbody tr.row')).toHaveCount(1);
   await page.locator('.drill-modal .close-x').click();
 
+  // months can be adjusted by hand; the total becomes their sum
+  await page.evaluate((id) => openOppModal(id), saved.id);
+  await expect(page.locator('#ret-schedule input')).toHaveCount(12);
+  await expect(page.locator('#ret-schedule input').first()).toBeDisabled();
+  await page.locator('#f-ret-manual').check();
+  await expect(page.locator('#f-value')).toHaveJSProperty('readOnly', true);
+  await page.getByLabel('Amount for Dec 2026').fill('250000');
+  await expect(page.locator('#f-value')).toHaveValue('1350000');
+  await expect(page.locator('#ret-preview')).toContainText('2026: £750K');
+  await page.getByRole('button', { name: 'Save Changes' }).click();
+  await settled(page);
+  const manual = (await serverValue(request, context, 'bdos:opportunities')).find((o) => o.id === saved.id);
+  expect(manual).toMatchObject({ retainerManual: true, value: 1350000 });
+  expect(manual.retainerAmounts['2026-12']).toBe(250000);
+  expect(manual.retainerAmounts['2027-01']).toBe(100000);
+  expect(await page.evaluate((id) => { const o = state.opportunities.find((x) => x.id === id); return [oppValueInYear(o, 2026), oppValueInYear(o, 2027)]; }, saved.id)).toEqual([750000, 600000]);
+  // "Split equally again" spreads the current total evenly
+  await page.evaluate((id) => openOppModal(id), saved.id);
+  await expect(page.locator('#f-ret-manual')).toBeChecked();
+  await page.getByRole('button', { name: 'Split equally again' }).click();
+  await expect(page.getByLabel('Amount for Dec 2026')).toHaveValue('112500');
+  await page.locator('#f-ret-manual').uncheck();
+  await page.fill('#f-value', '1200000');
+
   // editing keeps it a retainer, and keeps fields the form doesn't show
-  await page.evaluate((id) => { state.opportunities.find((x) => x.id === id).addedAt = 123; openOppModal(id); }, saved.id);
+  await page.evaluate((id) => { state.opportunities.find((x) => x.id === id).addedAt = 123; }, saved.id);
   await expect(page.locator('input[name="f-kind"][value="retainer"]')).toBeChecked();
   await page.fill('#f-ret-end', '2026-12');
   await page.getByRole('button', { name: 'Save Changes' }).click();

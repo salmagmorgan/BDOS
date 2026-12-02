@@ -150,7 +150,13 @@ function openOppModal(id, presetServiceLine, forceStage, presetKind){
             <div class="field"><label for="f-ret-start">Start month</label><input type="month" id="f-ret-start" value="${esc((o.retainerStart||thisMonth).slice(0,7))}" oninput="updateRetainerPreview()"></div>
             <div class="field"><label for="f-ret-end">End month</label><input type="month" id="f-ret-end" value="${esc((o.retainerEnd||'').slice(0,7))}" oninput="updateRetainerPreview()"></div>
           </div>
-          <div class="section-note" id="ret-preview" style="margin:-4px 0 14px;"></div>
+          <div id="value-row-ret"></div>
+          <div class="ret-schedule-head">
+            <label class="ret-manual"><input type="checkbox" id="f-ret-manual" ${isRetainerManual(o)?'checked':''} onchange="retManualChanged()"> Adjust the amount month by month</label>
+            <button type="button" class="btn btn-ghost btn-sm" id="ret-equal-btn" onclick="retSplitEqually()" style="display:${isRetainerManual(o)?'inline-flex':'none'}">Split equally again</button>
+          </div>
+          <div class="ret-schedule" id="ret-schedule" aria-label="Amount per month"></div>
+          <div class="section-note" id="ret-preview" style="margin:8px 0 14px;"></div>
         </div>
         <div class="field"><label id="f-name-label">${ret?'Retainer name':'Proposal Name'}</label><input type="text" id="f-name" value="${esc(o.name)}" placeholder="e.g. Retail Growth Strategy — Client X"></div>
         <div class="field-row">
@@ -165,7 +171,8 @@ function openOppModal(id, presetServiceLine, forceStage, presetKind){
           <div class="field"><label>Consulting Share (%)</label><input type="number" id="f-consulting-share" min="0" max="100" value="${o.consultingShare||''}" placeholder="0"></div>
           <div class="field"><label>Pulse Share (%)</label><input type="number" id="f-pulse-share" min="0" max="100" value="${o.pulseShare||''}" placeholder="0"></div>
         </div>
-        <div class="field-row">
+        <div id="value-row-home"></div>
+        <div class="field-row" id="value-row">
           <div class="field"><label id="f-value-label">${ret?'Total contract value (EGP)':'Value (EGP)'}</label><input type="number" id="f-value" value="${o.value}" placeholder="0" oninput="updateRetainerPreview()"></div>
           <div class="field"><label>Value ($)</label><input type="number" id="f-value-usd" value="${o.valueUSD||''}" placeholder="Optional"></div>
         </div>
@@ -196,6 +203,7 @@ function openOppModal(id, presetServiceLine, forceStage, presetKind){
     </div>
   </div>`;
   if(ret && !editing){ const st = document.getElementById('f-stage'); if(st && !forceStage){ st.value = 'Won'; st.onchange(); } }
+  state.retAmounts = isRetainerManual(o) ? Object.assign({}, o.retainerAmounts) : null;
   updateRetainerPreview();
 }
 function selectedOppKind(){ const r = document.querySelector('input[name="f-kind"]:checked'); return r ? r.value : 'proposal'; }
@@ -215,16 +223,75 @@ function oppKindChanged(editing){
   }
   updateRetainerPreview();
 }
+/* ---- Retainer schedule in the form ---- */
+// state.retAmounts holds the hand-set amounts while the form is open (null = equal split).
+function retFormMonths(){
+  const start = (document.getElementById('f-ret-start')||{}).value, end = (document.getElementById('f-ret-end')||{}).value;
+  if(!start || !end || end < start) return [];
+  return retainerMonthList({kind:'retainer', retainerStart:start, retainerEnd:end});
+}
+function retManualOn(){ const c = document.getElementById('f-ret-manual'); return !!(c && c.checked); }
+function retFormTotal(){ return Number((document.getElementById('f-value')||{}).value)||0; }
+function retEqualAmounts(months, total){
+  // Whole pounds, with any remainder on the last month, so the months always add up to the total.
+  const base = Math.floor(total / months.length), out = {};
+  months.forEach((ym,i)=>{ out[ym] = i===months.length-1 ? total - base*(months.length-1) : base; });
+  return out;
+}
+function retManualChanged(){
+  const months = retFormMonths();
+  state.retAmounts = retManualOn() ? retEqualAmounts(months, retFormTotal()) : null;
+  updateRetainerPreview();
+}
+function retSplitEqually(){
+  const months = retFormMonths();
+  const total = months.reduce((s,ym)=>s+(Number((state.retAmounts||{})[ym])||0),0);
+  state.retAmounts = retEqualAmounts(months, total);
+  updateRetainerPreview();
+}
+function retMonthInput(ym, v){
+  if(!state.retAmounts) state.retAmounts = {};
+  state.retAmounts[ym] = Number(v)||0;
+  const total = retFormMonths().reduce((s,m)=>s+(Number(state.retAmounts[m])||0),0);
+  const val = document.getElementById('f-value'); if(val) val.value = Math.round(total*100)/100;
+  retPreviewText();
+}
+// For a retainer, the value sits right under the start and end months; for a proposal, in its usual place.
+function placeValueRow(){
+  const row = document.getElementById('value-row'), ret = selectedOppKind()==='retainer';
+  const anchor = document.getElementById(ret ? 'value-row-ret' : 'value-row-home');
+  if(row && anchor && row.previousElementSibling!==anchor) anchor.after(row);
+}
 function updateRetainerPreview(){
   const box = document.getElementById('ret-preview'); if(!box) return;
+  placeValueRow();
+  const grid = document.getElementById('ret-schedule'), manual = retManualOn();
+  const months = retFormMonths();
+  const val = document.getElementById('f-value');
+  if(val){ val.readOnly = manual && selectedOppKind()==='retainer'; val.title = val.readOnly ? 'The total is the sum of the months below' : ''; }
+  const eq = document.getElementById('ret-equal-btn'); if(eq) eq.style.display = manual ? 'inline-flex' : 'none';
+  if(manual && months.length){
+    // Months added by changing the dates start at the average of the months already set.
+    const known = months.filter(ym=>state.retAmounts && state.retAmounts[ym]!=null);
+    const avg = known.length ? known.reduce((s,ym)=>s+Number(state.retAmounts[ym]),0)/known.length : retFormTotal()/months.length;
+    state.retAmounts = Object.fromEntries(months.map(ym=>[ym, state.retAmounts && state.retAmounts[ym]!=null ? Number(state.retAmounts[ym]) : Math.round(avg)]));
+    if(val) val.value = Math.round(months.reduce((s,ym)=>s+state.retAmounts[ym],0)*100)/100;
+  }
+  const amounts = manual ? state.retAmounts : (months.length ? retEqualAmounts(months, retFormTotal()) : {});
+  if(grid) grid.innerHTML = months.map(ym=>`<label class="ret-month"><span>${fmtMonthYear(ym)}</span>
+    <input type="number" min="0" step="1" value="${Math.round((Number(amounts[ym])||0)*100)/100}" ${manual?'':'disabled'} data-ym="${ym}" aria-label="Amount for ${fmtMonthYear(ym)}" oninput="retMonthInput('${ym}', this.value)"></label>`).join('');
+  retPreviewText();
+}
+function retPreviewText(){
+  const box = document.getElementById('ret-preview'); if(!box) return;
   const start = (document.getElementById('f-ret-start')||{}).value, end = (document.getElementById('f-ret-end')||{}).value;
-  const total = Number((document.getElementById('f-value')||{}).value)||0;
   if(!start || !end){ box.textContent = 'Pick the start and end month. The total contract value is split equally across the months.'; return; }
   if(end < start){ box.innerHTML = '<span style="color:var(--brick)">The end month is before the start month.</span>'; return; }
-  const tmp = {kind:'retainer', retainerStart:start, retainerEnd:end, value:total};
-  const n = retainerMonthList(tmp).length, byYear = {};
-  retainerMonthList(tmp).forEach(ym=>{ const y = yearOf(ym); byYear[y] = (byYear[y]||0) + total/n; });
-  box.innerHTML = `${n} month${n===1?'':'s'} · <b>${fmtMoney(total/n)}</b> a month` + (Object.keys(byYear).length>1 || total ? ' · ' + Object.entries(byYear).map(([y,v])=>`${y}: ${fmtMoney(v)}`).join(' · ') : '');
+  const months = retFormMonths(), manual = retManualOn(), total = retFormTotal(), n = months.length;
+  const amounts = manual ? (state.retAmounts||{}) : retEqualAmounts(months, total);
+  const byYear = {};
+  months.forEach(ym=>{ const y = yearOf(ym); byYear[y] = (byYear[y]||0) + (Number(amounts[ym])||0); });
+  box.innerHTML = `${n} month${n===1?'':'s'} · ${manual?'total '+fmtMoney(total)+', about ':''}<b>${fmtMoney(total/n)}</b> a month${manual?' on average':''}` + ' · ' + Object.entries(byYear).map(([y,v])=>`${y}: ${fmtMoney(v)}`).join(' · ');
 }
 function closeModal(){ document.getElementById('modal-root').innerHTML=''; }
 
@@ -265,6 +332,11 @@ function saveOpp(id, editing){
     retainerEnd: kind==='retainer' ? retEnd : ''
   };
   if(kind==='retainer') rec.phasing = null;   // a retainer's own months replace any fee split
+  const manualMonths = kind==='retainer' && retManualOn() ? retFormMonths() : [];
+  rec.retainerManual = manualMonths.length>0;
+  rec.retainerAmounts = rec.retainerManual ? Object.fromEntries(manualMonths.map(ym=>[ym, Number((state.retAmounts||{})[ym])||0])) : null;
+  if(rec.retainerManual) rec.value = manualMonths.reduce((s,ym)=>s+rec.retainerAmounts[ym],0);
+  state.retAmounts = null;
   if(editing){
     const idx = state.opportunities.findIndex(o=>o.id===id);
     const prevStage = state.opportunities[idx].stage;
@@ -437,7 +509,9 @@ function openOppDrawer(id, fromList){
         </div>
       </div>
       ${isRetainer(o) ? `<div class="field"><label>Retainer</label><div style="font-size:13px;">${esc(retainerLabel(o))}</div>
-        <div style="font-size:11.5px;color:var(--text-3);margin-top:4px;">${Object.entries(retainerMonthList(o).reduce((a,ym)=>{ const y=yearOf(ym); a[y]=(a[y]||0)+retainerMonthly(o); return a; },{})).map(([y,v])=>`Counts ${fmtMoney(v)} in ${y}`).join(' · ')}</div></div>` : `<div class="field">
+        <div style="font-size:11.5px;color:var(--text-3);margin-top:4px;">${Object.entries(retainerByYear(o)).map(([y,v])=>`Counts ${fmtMoney(v)} in ${y}`).join(' · ')}</div>
+        ${isRetainerManual(o)?`<details style="margin-top:6px;font-size:12px;"><summary style="cursor:pointer;color:var(--text-2);">Amount per month</summary><div class="ret-schedule ret-schedule-ro">${retainerSchedule(o).map(p=>`<div class="ret-month"><span>${fmtMonthYear(p.ym)}</span><b>${fmtMoney(p.amount)}</b></div>`).join('')}</div></details>`:''}
+        ${canEdit()?`<button class="btn btn-ghost btn-sm" style="margin-top:6px;" onclick="closeDrawer();openOppModal('${o.id}')">Adjust months</button>`:''}</div>` : `<div class="field">
         <label>Fee Phasing (which period each part counts in)</label>
         <div style="font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
           ${isPhased(o) ? `<span>${o.phasing.map(p=>`<b>Q${p.q} ${p.year}</b> ${Math.round(p.pct*10)/10}% (${fmtMoney((Number(o.value)||0)*p.pct/100)})`).join(' · ')}</span>` : `<span style="color:var(--text-3);">Counted in full in ${oppYear(o)||'its year'}.</span>`}

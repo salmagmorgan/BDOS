@@ -61,14 +61,25 @@ function isRetainer(o){ return !!o && o.kind==='retainer' && RETAINER_MONTH_RE.t
 function oppKind(o){ return isRetainer(o) ? 'retainer' : 'proposal'; }
 function retainerMonthList(o){ return isRetainer(o) ? retainerMonths({start:o.retainerStart.slice(0,7), end:o.retainerEnd.slice(0,7)}) : []; }
 function retainerMonthly(o){ const n = retainerMonthList(o).length; return n ? (Number(o.value)||0)/n : 0; }
+// Month-by-month amounts: equal parts of the total, unless someone adjusted them by hand
+// (o.retainerManual with o.retainerAmounts = {'YYYY-MM': amount}; the total is then their sum).
+function isRetainerManual(o){ return isRetainer(o) && !!o.retainerManual && !!o.retainerAmounts; }
+function retainerSchedule(o){
+  const months = retainerMonthList(o);
+  if(!months.length) return [];
+  if(isRetainerManual(o)) return months.map(ym=>({ym, amount:Number(o.retainerAmounts[ym])||0}));
+  const v = Number(o.value)||0;
+  return months.map(ym=>({ym, amount:v/months.length}));
+}
+function retainerByYear(o){ const out = {}; retainerSchedule(o).forEach(p=>{ const y = yearOf(p.ym); out[y] = (out[y]||0) + p.amount; }); return out; }
 function fmtMonthYear(ym){ const [y,m] = String(ym||'').split('-').map(Number); return (y && m) ? `${MONTH_LABELS[m-1]} ${y}` : '—'; }
-function retainerLabel(o){ const n = retainerMonthList(o).length; return `${fmtMonthYear(o.retainerStart)} to ${fmtMonthYear(o.retainerEnd)} · ${n} month${n===1?'':'s'} · ${fmtMoney(retainerMonthly(o))} a month`; }
+function retainerLabel(o){ const n = retainerMonthList(o).length; return `${fmtMonthYear(o.retainerStart)} to ${fmtMonthYear(o.retainerEnd)} · ${n} month${n===1?'':'s'} · ${isRetainerManual(o)?'about '+fmtMoney(retainerMonthly(o))+' a month on average, adjusted by month':fmtMoney(retainerMonthly(o))+' a month'}`; }
 function quarterMonths(y,q){ return [0,1,2].map(i=>`${y}-${String((q-1)*3+i+1).padStart(2,'0')}`); }
 function oppMonthParts(o){
   const v = Number(o.value)||0;
   if(isRetainer(o)){
-    const months = retainerMonthList(o);
-    if(months.length) return months.map(ym=>({ym, amount:v/months.length}));
+    const sched = retainerSchedule(o);
+    if(sched.length) return sched;
   }
   if(isPhased(o)){
     const out = [];
@@ -88,9 +99,8 @@ function wonRevenueOpps(y){   // commissioned deals with the share of their fee 
 function phasingLabel(o){ return isPhased(o) ? o.phasing.map(p=>`Q${p.q} ${p.year} ${Math.round(p.pct*10)/10}%`).join(' · ') : ''; }
 function phaseBadge(o){
   if(isRetainer(o)){
-    const n = retainerMonthList(o).length, byYear = {};
-    retainerMonthList(o).forEach(ym=>{ const y = yearOf(ym); byYear[y] = (byYear[y]||0) + retainerMonthly(o); });
-    return ` <span class="role-tag retainer-tag" ${tipAttr('Retainer client', [['Runs', `${fmtMonthYear(o.retainerStart)} to ${fmtMonthYear(o.retainerEnd)}`],['Months', n],['Each month', fmtMoney(retainerMonthly(o))]].concat(Object.entries(byYear).map(([y,v])=>[`Counts in ${y}`, fmtMoney(v)])), 'The total contract value is split equally across the months of the contract.')}>↻ retainer</span>`;
+    const n = retainerMonthList(o).length, manual = isRetainerManual(o);
+    return ` <span class="role-tag retainer-tag" ${tipAttr('Retainer client', [['Runs', `${fmtMonthYear(o.retainerStart)} to ${fmtMonthYear(o.retainerEnd)}`],['Months', n],[manual?'Average month':'Each month', fmtMoney(retainerMonthly(o))]].concat(Object.entries(retainerByYear(o)).map(([y,v])=>[`Counts in ${y}`, fmtMoney(v)])), manual ? 'The monthly amounts were adjusted by hand; the total is their sum.' : 'The total contract value is split equally across the months of the contract.')}>↻ retainer</span>`;
   }
   if(!isPhased(o)) return '';
   const v = Number(o.value)||0;
