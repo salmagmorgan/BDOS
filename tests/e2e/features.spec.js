@@ -605,9 +605,13 @@ test('Proposal Pipeline and Library split by department and status; Historical B
   await expect(page.locator('#view-root tbody tr.row')).toHaveCount(n.pulse);
   await page.locator('.status-chips .chip', { hasText: 'Commissioned' }).click();
   await expect(page.locator('#view-root tbody tr.row')).toHaveCount(n.pulseWon);
-  await expect(page.locator('.dept-vs')).toContainText('Consulting');
+  await expect(page.locator('.dept-vs')).toHaveCount(0);   // nothing to share out for one department
+  await expect(page.locator('.status-chips')).toContainText('Status in Pulse');
   await page.locator('.status-chips .chip', { hasText: 'All statuses' }).click();
+  await page.locator('.dept-card[data-dept="Cross-Practice"]').click();
+  await expect(page.locator('.dept-vs')).toContainText('Commissioned Cross-Practice work');
   await page.locator('.dept-card[data-dept="All"]').click();
+  await expect(page.locator('.dept-vs')).toContainText('All commissioned work');
 
   // the library opens on this year and splits the same way
   await page.evaluate(() => setView('library'));

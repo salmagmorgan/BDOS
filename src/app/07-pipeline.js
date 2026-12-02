@@ -26,10 +26,10 @@ function renderPipelineBody(){
   const allOpps = currentYearOpps();
   const deptPanel = `
   <div class="panel-head" style="margin-bottom:10px;">
-    <div><div class="panel-title">By Department</div><div class="panel-title-sm">${CURRENT_YEAR()} · click a card to show that department, or + to add a proposal to it</div></div>
+    <div><div class="panel-title">By Department</div><div class="panel-title-sm">${CURRENT_YEAR()} · Consulting + Pulse + Cross-Practice = Total · click a card to filter, or + to add</div></div>
   </div>
   ${deptSplitHTML(allOpps, f.serviceLine, 'setPipelineDept', {addFor:true})}
-  ${statusChipsHTML(f.serviceLine==='All' ? allOpps : allOpps.filter(o=>o.serviceLine===f.serviceLine), f.stage, 'setPipelineStatus')}`;
+  ${statusChipsHTML(f.serviceLine==='All' ? allOpps : allOpps.filter(o=>o.serviceLine===f.serviceLine), f.stage, 'setPipelineStatus', f.serviceLine)}`;
 
   const filterBar = `
   <div class="filter-bar">
@@ -546,20 +546,24 @@ function deptSplitHTML(recs, active, setFn, opts){
       <div class="dept-line won"><span>Commissioned</span><b>${won.length}</b><em>${fmtMoney(won.reduce((s,o)=>s+v(o),0))}</em></div>
     </div>`;
   }).join('');
-  const won = recs.filter(o=>o.stage==='Won');
+  // The bar follows the selected card: all departments, or how Cross-Practice work is shared out.
+  // A Consulting or Pulse card on its own has nothing to share out, so the bar is left off.
+  const scope = active || 'All';
+  if(scope==='Consulting' || scope==='Pulse') return `<div class="kpi-row dept-row dept-split">${cards}</div>`;
+  const won = recs.filter(o=>o.stage==='Won' && (scope==='All' || o.serviceLine===scope));
   let c = 0, p = 0, unsplit = 0;
   won.forEach(o=>{ const d = deptContribution(o); c += d.consulting; p += d.pulse; if(o.serviceLine==='Cross-Practice' && !hasDeptSplit(o)) unsplit += v(o); });
   const tot = c + p, cPct = tot ? Math.round(c/tot*100) : 0;
   const bar = `<div class="dept-vs" ${tipAttr('Commissioned value by department', [['Consulting', fmtMoney(c)+(tot?' ('+cPct+'%)':'')],['Pulse', fmtMoney(p)+(tot?' ('+(100-cPct)+'%)':'')]].concat(unsplit?[['Cross-Practice not split yet', fmtMoney(unsplit)]]:[]), 'Cross-Practice deals count toward Consulting and Pulse by the amounts entered on each deal.')}>
-    <div class="dept-vs-head"><span>Commissioned: <b style="color:var(--brass)">Consulting ${fmtMoney(c)}</b> vs. <b style="color:#9F9AE3">Pulse ${fmtMoney(p)}</b></span>${unsplit?`<span style="color:var(--text-3);">Cross-Practice not split yet: ${fmtMoney(unsplit)}</span>`:''}</div>
+    <div class="dept-vs-head"><span>${scope==='All' ? `All commissioned work (${fmtMoney(tot+unsplit)}), with Cross-Practice shared out:` : `Commissioned Cross-Practice work (${fmtMoney(tot+unsplit)}), shared out:`} <b style="color:var(--brass)">Consulting ${fmtMoney(c)}</b> vs. <b style="color:#9F9AE3">Pulse ${fmtMoney(p)}</b></span>${unsplit?`<span style="color:var(--text-3);">Cross-Practice not split yet: ${fmtMoney(unsplit)}</span>`:''}</div>
     <div class="dept-vs-bar"><div style="width:${tot?cPct:50}%;background:var(--brass);"></div><div style="width:${tot?100-cPct:50}%;background:#9F9AE3;"></div></div>
   </div>`;
   return `<div class="kpi-row dept-row dept-split">${cards}</div>${bar}`;
 }
 /** Status chips with counts: All, Pending, Commissioned, Lost. */
-function statusChipsHTML(recs, active, setFn){
+function statusChipsHTML(recs, active, setFn, deptLabel){
   const n = st => st==='All' ? recs.length : recs.filter(o=>o.stage===st).length;
-  return `<div class="status-chips" role="group" aria-label="Filter by status">${['All'].concat(STAGES).map(st=>`<div class="chip ${(active||'All')===st?'active':''}" onclick="${setFn}('${st}')">${st==='All'?'All statuses':esc(stageLabel(st))} <span class="chip-count">${n(st)}</span></div>`).join('')}</div>`;
+  return `<div class="status-chips" role="group" aria-label="Filter by status"><span class="status-scope">Status${deptLabel && deptLabel!=='All' ? ' in '+esc(deptLabel) : ', all departments'}:</span>${['All'].concat(STAGES).map(st=>`<div class="chip ${(active||'All')===st?'active':''}" onclick="${setFn}('${st}')">${st==='All'?'All statuses':esc(stageLabel(st))} <span class="chip-count">${n(st)}</span></div>`).join('')}</div>`;
 }
 function setPipelineDept(k){ setPipelineFilter('serviceLine', k); }
 function setPipelineStatus(k){ setPipelineFilter('stage', k); }

@@ -33,10 +33,10 @@ function renderLibrary(){
   const ySel = libYear();
   const deptBlock = `
   <div class="panel-head" style="margin-bottom:10px;">
-    <div><div class="panel-title">By Department</div><div class="panel-title-sm">${ySel==='All'?'All years':ySel} · click a card to show that department</div></div>
+    <div><div class="panel-title">By Department</div><div class="panel-title-sm">${ySel==='All'?'All years':ySel} · Consulting + Pulse + Cross-Practice = Total · click a card to filter</div></div>
   </div>
   ${deptSplitHTML(forCards, f.serviceLine, 'setLibDept')}
-  ${statusChipsHTML(forChips, f.outcome, 'setLibStatus')}`;
+  ${statusChipsHTML(forChips, f.outcome, 'setLibStatus', f.serviceLine)}`;
   const filterBar = deptBlock + `
   <div class="filter-bar">
     <select class="select" aria-label="Year" onchange="setLibFilter('year', this.value==='All'?'All':Number(this.value))">
