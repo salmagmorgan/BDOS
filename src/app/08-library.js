@@ -1,10 +1,15 @@
 /* ===================== PROPOSAL LIBRARY ===================== */
-function filteredProposals(){
+// The library opens on the year being viewed; "All years" shows every proposal ever logged.
+function libYear(){ const y = state.libraryFilters.year; return y==null ? CURRENT_YEAR() : y; }
+function filteredProposals(skip){
+  skip = skip || {};
   let list = state.proposals.slice();
   const f = state.libraryFilters;
+  const y = libYear();
+  if(y!=='All') list = list.filter(p=>propYear(p)===Number(y));
   if(f.sector!=='All') list = list.filter(p=>p.sector===f.sector);
-  if(f.outcome!=='All') list = list.filter(p=>p.outcome===f.outcome);
-  if(f.serviceLine!=='All') list = list.filter(p=>p.serviceLine===f.serviceLine);
+  if(!skip.outcome && f.outcome!=='All') list = list.filter(p=>p.outcome===f.outcome);
+  if(!skip.serviceLine && f.serviceLine!=='All') list = list.filter(p=>p.serviceLine===f.serviceLine);
   if(f.tag!=='All') list = list.filter(p=>(p.tags||[]).includes(f.tag));
   if(hasSearch()) list = list.filter(p=>searchMatches(propHay(p)));
   return list.sort((a,b)=> new Date(b.submittedDate||0) - new Date(a.submittedDate||0));
@@ -18,23 +23,31 @@ function renderLibrary(){
   const f = state.libraryFilters;
   const tags = allTags();
 
-  const filterBar = `
+  // Opportunity-shaped records for the department cards (fee and Consulting / Pulse amounts from the linked deal).
+  const asRec = p => { const o = state.opportunities.find(x=>x.id===p.opportunityId);
+    return Object.assign({}, o||{}, {serviceLine:p.serviceLine||(o&&o.serviceLine)||'', value:proposalFees(p).value, stage:p.outcome}); };
+  const forCards = filteredProposals({outcome:true, serviceLine:true}).map(asRec);
+  const forChips = filteredProposals({outcome:true}).map(asRec);
+  const yearsOn = [...new Set(state.proposals.map(propYear).filter(Boolean))].sort((a,b)=>b-a);
+  if(!yearsOn.includes(CURRENT_YEAR())) yearsOn.unshift(CURRENT_YEAR());
+  const ySel = libYear();
+  const deptBlock = `
+  <div class="panel-head" style="margin-bottom:10px;">
+    <div><div class="panel-title">By Department</div><div class="panel-title-sm">${ySel==='All'?'All years':ySel} · click a card to show that department</div></div>
+  </div>
+  ${deptSplitHTML(forCards, f.serviceLine, 'setLibDept')}
+  ${statusChipsHTML(forChips, f.outcome, 'setLibStatus')}`;
+  const filterBar = deptBlock + `
   <div class="filter-bar">
-    <select class="select" onchange="setLibFilter('outcome',this.value)">
-      <option value="All" ${f.outcome==='All'?'selected':''}>All Outcomes</option>
-      <option ${f.outcome==='Won'?'selected':''}>Won</option>
-      <option ${f.outcome==='Lost'?'selected':''}>Lost</option>
-      <option ${f.outcome==='Submitted'?'selected':''}>Submitted</option>
+    <select class="select" aria-label="Year" onchange="setLibFilter('year', this.value==='All'?'All':Number(this.value))">
+      ${yearsOn.map(y=>`<option value="${y}" ${String(ySel)===String(y)?'selected':''}>${y}${y===CURRENT_YEAR()?' (this year)':''}</option>`).join('')}
+      <option value="All" ${ySel==='All'?'selected':''}>All years</option>
     </select>
     <select class="select" onchange="setLibFilter('sector',this.value)">
       <option value="All">All Sectors</option>
       ${SECTORS.map(s=>`<option ${f.sector===s?'selected':''}>${s}</option>`).join('')}
     </select>
-    <select class="select" onchange="setLibFilter('serviceLine',this.value)">
-      <option value="All">All Service Lines</option>
-      ${SERVICE_LINES.map(s=>`<option ${f.serviceLine===s?'selected':''}>${s}</option>`).join('')}
-    </select>
-    <div style="margin-left:auto;font-size:12px;color:var(--text-3);">${list.length} of ${state.proposals.length} proposals (all years)</div>
+    <div style="margin-left:auto;font-size:12px;color:var(--text-3);">${list.length} shown · ${fmtMoney(list.reduce((s,p)=>s+proposalFees(p).value,0))} total · ${fmtMoney(list.filter(p=>p.outcome==='Won').reduce((s,p)=>s+proposalFees(p).value,0))} commissioned</div>
   </div>`;
 
   const byYear = {};
@@ -74,9 +87,21 @@ function renderLibrary(){
     ${cardsFor(byYear[y])}
   `).join('') : emptyState('library','No matches','Try adjusting filters or search.', null, null);
 
-  return filterBar + sections;
+  const yNum = ySel==='All' ? null : Number(ySel);
+  const view = yNum && state.libView==='matrix' ? 'matrix' : 'cards';
+  const viewChips = yNum ? `<div class="filter-bar" style="margin-top:-4px;"><span style="font-size:12px;color:var(--text-3);">View</span>
+    <div class="chip ${view==='cards'?'active':''}" onclick="setLibView('cards')">Proposal cards</div>
+    <div class="chip ${view==='matrix'?'active':''}" onclick="setLibView('matrix')">By month and sector</div></div>` : '';
+  if(view==='matrix'){
+    const yearOpps = state.opportunities.filter(o=>oppYear(o)===yNum);
+    return filterBar + viewChips + monthSectorHTML(yNum, yearOpps) + historicalProposalsHTML(yNum, yearOpps);
+  }
+  return filterBar + viewChips + sections;
 }
+function setLibView(v){ state.libView = v; state.histView = Object.assign(histView(), {month:'All', sector:'All'}); render(); }
 function setLibFilter(k,v){ state.libraryFilters[k]=v; render(); }
+function setLibDept(k){ setLibFilter('serviceLine', k); }
+function setLibStatus(k){ setLibFilter('outcome', k); }
 
 // A proposal's fees live on its linked opportunity (so the pipeline, targets and analytics stay in step);
 // proposals with no linked opportunity keep them on the proposal itself.

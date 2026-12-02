@@ -465,16 +465,17 @@ test('each page has its own address, and Back returns to the previous page', asy
   await signIn(page);
   await page.evaluate(() => setView('dashboard'));
   await expect(page).toHaveURL(/#\/dashboard$/);
-  await page.locator('.nav-item', { hasText: 'Opportunity Pipeline' }).click();
+  await page.locator('.nav-item', { hasText: 'Proposal Pipeline' }).click();
   await expect(page).toHaveURL(/#\/pipeline$/);
-  await page.evaluate(() => setView('historical'));
-  await page.getByText('2025', { exact: true }).click();
+  await page.evaluate(() => { state.historicalYear = 2025; setView('historical'); });
+  await expect(page).toHaveURL(/#\/historical\/2025$/);
+  await page.getByText('2024', { exact: true }).click();
+  await expect(page).toHaveURL(/#\/historical\/2024$/);
+  await page.goBack();
   await expect(page).toHaveURL(/#\/historical\/2025$/);
   await page.goBack();
-  await expect(page).toHaveURL(/#\/historical\/\d{4}$/);
-  await page.goBack();
   await expect(page).toHaveURL(/#\/pipeline$/);
-  await expect(page.locator('.topbar')).toContainText('Opportunity Pipeline');
+  await expect(page.locator('.topbar')).toContainText('Proposal Pipeline');
   await page.goBack();
   await expect(page).toHaveURL(/#\/dashboard$/);
   // a link opens the page it names
@@ -579,5 +580,51 @@ test('a retainer client is added with start and end months, its value split equa
   expect(await page.evaluate((id) => { const o = state.opportunities.find((x) => x.id === id); return [oppValueInYear(o, 2026), o.addedAt]; }, saved.id)).toEqual([1200000, 123]);
   await page.evaluate((id) => deleteOpp(id), saved.id);
   await settled(page);
+  expect(errors).toEqual([]);
+});
+
+test('Proposal Pipeline and Library split by department and status; Historical Business shows past years only', async ({ page }) => {
+  const errors = trackErrors(page);
+  await signIn(page);
+  // the menu: Proposal Pipeline, and the library before Historical Business
+  const nav = await page.locator('.nav-item').allInnerTexts();
+  expect(nav.some((t) => t.includes('Proposal Pipeline'))).toBe(true);
+  expect(nav.findIndex((t) => t.includes('Proposal Library'))).toBeLessThan(nav.findIndex((t) => t.includes('Historical Business')));
+
+  await page.evaluate(() => { state.pipelineFilters = { stage: 'All', sector: 'All', owner: 'All', serviceLine: 'All', potential: 'All' }; setView('pipeline'); });
+  const n = await page.evaluate(() => {
+    const y = currentYearOpps(), w = (l) => l.filter((o) => o.stage === 'Won');
+    const pulse = y.filter((o) => o.serviceLine === 'Pulse');
+    return { all: y.length, won: w(y).length, pulse: pulse.length, pulseWon: w(pulse).length, pulseWonVal: fmtMoney(w(pulse).reduce((s, o) => s + (Number(o.value) || 0), 0)) };
+  });
+  const total = page.locator('.dept-card[data-dept="All"]');
+  await expect(total.locator('.dept-line').first()).toContainText(String(n.all));
+  await expect(total.locator('.dept-line.won')).toContainText(String(n.won));
+  await page.locator('.dept-card[data-dept="Pulse"]').click();
+  await expect(page.locator('.dept-card[data-dept="Pulse"] .dept-line.won')).toContainText(n.pulseWonVal);
+  await expect(page.locator('#view-root tbody tr.row')).toHaveCount(n.pulse);
+  await page.locator('.status-chips .chip', { hasText: 'Commissioned' }).click();
+  await expect(page.locator('#view-root tbody tr.row')).toHaveCount(n.pulseWon);
+  await expect(page.locator('.dept-vs')).toContainText('Consulting');
+  await page.locator('.status-chips .chip', { hasText: 'All statuses' }).click();
+  await page.locator('.dept-card[data-dept="All"]').click();
+
+  // the library opens on this year and splits the same way
+  await page.evaluate(() => setView('library'));
+  const lib = await page.evaluate(() => ({ y: currentYearProps().length, cons: currentYearProps().filter((p) => p.serviceLine === 'Consulting').length }));
+  await expect(page.locator('.dept-card[data-dept="All"] .dept-line').first()).toContainText(String(lib.y));
+  await page.locator('.dept-card[data-dept="Consulting"]').click();
+  await expect(page.locator('.prop-card')).toHaveCount(lib.cons);
+  await page.locator('.dept-card[data-dept="All"]').click();
+  await page.locator('.chip', { hasText: 'By month and sector' }).click();
+  await expect(page.locator('.ms-grid')).toBeVisible();
+  await page.locator('.chip', { hasText: 'Proposal cards' }).click();
+
+  // Historical Business lists only years before the one being viewed
+  await page.evaluate(() => setView('historical'));
+  const chips = await page.locator('#view-root .filter-bar .chip').allInnerTexts();
+  const cur = await page.evaluate(() => CURRENT_YEAR());
+  expect(chips.length).toBeGreaterThan(0);
+  for (const c of chips) expect(Number(c.trim())).toBeLessThan(cur);
   expect(errors).toEqual([]);
 });

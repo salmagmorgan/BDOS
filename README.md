@@ -184,9 +184,15 @@ Most numbers in BDOS open the proposals behind them: the summary and cards on th
 
 In a proposal's details, the client name lists every proposal for that client, the owner lists everything they own, the sector and department tags list that year's proposals in them, and "Discussed in BD meetings" links to each meeting that had it on the agenda. On a meeting, the client and owner of each item work the same way.
 
+## Proposal Pipeline, Proposal Library and Historical Business
+
+The Proposal Pipeline and the Proposal Library each open with cards for Total, Consulting, Pulse and Cross-Practice, showing the number of proposals and their value, and how many were commissioned and for how much. Click a card to show that department only. Under the cards, commissioned value is compared between Consulting and Pulse, with Cross-Practice deals shared out by the amounts entered on each deal. The status chips (All statuses, Submitted, Commissioned, Lost) filter by status, with counts.
+
+The library opens on the year being viewed; its year filter also offers earlier years and All years. For a single year, "By month and sector" shows the same month-by-sector grid as Historical Business. Historical Business covers past years only, so the current year lives in the pipeline and the library. Compare years can still set the current year to date against a past year.
+
 ## Retainer clients
 
-Press Add Retainer, next to New Proposal on the Executive Center and the Opportunity Pipeline (or choose Retainer client at the top of the New Proposal form). A retainer has a start month, an end month and a total contract value. The total is split equally across the months, both ends included, and each month counts toward the year it falls in, so a 12-month retainer from July 2026 counts half in 2026 and half in 2027. A new retainer starts as Commissioned; change the status if it is still being pitched.
+Press Add Retainer, next to New Proposal on the Executive Center and the Proposal Pipeline (or choose Retainer client at the top of the New Proposal form). A retainer has a start month, an end month and a total contract value. The total is split equally across the months, both ends included, and each month counts toward the year it falls in, so a 12-month retainer from July 2026 counts half in 2026 and half in 2027. A new retainer starts as Commissioned; change the status if it is still being pitched.
 
 If the amounts change during the contract, tick "Adjust the amount month by month" and type the amount for any month. The total contract value then becomes the sum of the months. "Split equally again" spreads the current total evenly, and unticking the box goes back to an equal split of the total. From a retainer's details, Adjust months opens the same form.
 

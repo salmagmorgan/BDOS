@@ -61,7 +61,7 @@ function openPrepItemModal(id){
     <div class="modal">
       <div class="modal-head"><div class="modal-title">${editing?'Edit Proposal in Preparation':'Add Proposal in Preparation'}</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
       <div class="modal-body">
-        <div class="section-note" style="margin-bottom:14px;">Fill in as much as you have now. This stays out of the Opportunity Pipeline until you hit Submit.</div>
+        <div class="section-note" style="margin-bottom:14px;">Fill in as much as you have now. This stays out of the Proposal Pipeline until you hit Submit.</div>
         <div class="field"><label>Proposal Name</label><input type="text" id="pi-name" value="${esc(p.name)}" placeholder="e.g. Retail Growth Strategy — Client X"></div>
         <div class="field-row">
           <div class="field"><label>Client</label><input type="text" id="pi-client" value="${esc(p.client)}" placeholder="Client name"></div>
@@ -202,12 +202,12 @@ async function confirmSubmitWithAttachments(id, skip){
     saveKey('bdos:proposals', state.proposals);
   }
 
-  logActivity('proposal', `<b>${esc(rec.name)}</b> was submitted — now in the Opportunity Pipeline.${attachedNote}`);
+  logActivity('proposal', `<b>${esc(rec.name)}</b> was submitted — now in the Proposal Pipeline.${attachedNote}`);
   closeModal();
   state.view = 'pipeline';
   state.search = '';
   render();
-  showToast('Submitted — now in the Opportunity Pipeline');
+  showToast('Submitted — now in the Proposal Pipeline');
   openOppDrawer(rec.id);
 }
 async function openAttachment(proposalId, kind){

@@ -3,8 +3,9 @@ function setHistoricalYear(y){ state.historicalYear = y; state.histView = Object
 
 function renderHistorical(){
   if(state.historicalCompare) return renderHistoricalCompare();
-  // Prior years, plus the current year to date so it can be broken down the same way.
-  const years = [...new Set(yearsAvailable().concat(state.opportunities.some(o=>oppYear(o)===CURRENT_YEAR()) ? [CURRENT_YEAR()] : []))].sort((a,b)=>b-a);
+  // Past years only. The year being viewed lives in the Proposal Pipeline and the Proposal Library
+  // (which has the same month-by-sector view).
+  const years = yearsAvailable().filter(y=>y<CURRENT_YEAR());
   if(!years.length){
     return emptyState('historical','No prior-year business on record','Once a year closes out, it will show up here as trajectory — separate from the live pipeline.', null, null);
   }
@@ -20,7 +21,7 @@ function renderHistorical(){
   const wonValue = wonRevenueOpps(y).reduce((s,x)=>s+x.value,0);
 
   const yearChips = `<div class="filter-bar">
-    ${years.map(yr=>`<div class="chip ${yr===y?'active':''}" onclick="setHistoricalYear(${yr})">${yr}${yr===CURRENT_YEAR()?' (to date)':''}</div>`).join('')}
+    ${years.map(yr=>`<div class="chip ${yr===y?'active':''}" onclick="setHistoricalYear(${yr})">${yr}</div>`).join('')}
     <div style="margin-left:auto;font-size:12px;color:var(--text-3);">${yearOpps.length} opportunities on record for ${y}</div>
     <button class="btn btn-primary btn-sm" onclick="openHistoricalCompare()" title="Year-over-year comparison by sector and by client">⇄ Compare years</button>
   </div>`;

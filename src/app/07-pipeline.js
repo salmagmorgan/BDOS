@@ -24,38 +24,15 @@ function renderPipelineBody(){
   const f = state.pipelineFilters;
 
   const allOpps = currentYearOpps();
-  const deptColor = {
-    'Consulting':'var(--brass)',
-    'Pulse':'#9F9AE3',
-    'Cross-Practice':'#811A1B',
-  };
-  const deptCards = [{key:'All', label:'Total'}, ...SERVICE_LINES.map(s=>({key:s,label:s}))].map(d=>{
-    const items = d.key==='All' ? allOpps : allOpps.filter(o=>o.serviceLine===d.key);
-    const val = items.reduce((s,o)=>s+(Number(o.value)||0),0);
-    const active = f.serviceLine===d.key || (d.key==='All' && f.serviceLine==='All');
-    const color = d.key==='All' ? 'var(--line-bright)' : (deptColor[d.key]||'var(--text-1)');
-    return `<div class="kpi-card" style="padding:14px 16px 14px 20px;cursor:pointer;position:relative;border-left:4px solid ${color};${active?'box-shadow:0 0 0 2px '+(d.key==='All'?'var(--text-1)':color)+' inset;':''}" onclick="setPipelineFilter('serviceLine','${d.key}')">
-      ${d.key!=='All' ? `<button class="btn-icon-add" title="New ${esc(d.label)} proposal" onclick="event.stopPropagation();openOppModal(null,'${d.key}')" style="position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:6px;border:1px solid ${color};color:${color};background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">${ICONS.plus}</button>` : ''}
-      <div class="kpi-label" style="margin-bottom:6px;">${esc(d.label)}</div>
-      <div style="font-family:var(--font-display);font-size:20px;color:${d.key==='All'?'var(--text-1)':color};line-height:1;">${items.length}</div>
-      <div style="font-size:11px;color:var(--text-3);margin-top:5px;font-family:var(--font-mono);">${fmtMoney(val)}</div>
-    </div>`;
-  }).join('');
-
   const deptPanel = `
   <div class="panel-head" style="margin-bottom:10px;">
-    <div><div class="panel-title">By Department</div><div class="panel-title-sm">Consulting vs. Pulse — click a card to filter, or use + to add a proposal directly to that department</div></div>
+    <div><div class="panel-title">By Department</div><div class="panel-title-sm">${CURRENT_YEAR()} · click a card to show that department, or + to add a proposal to it</div></div>
   </div>
-  <div class="kpi-row dept-row" style="grid-template-columns:repeat(5,1fr);margin-bottom:22px;">
-    ${deptCards}
-  </div>`;
+  ${deptSplitHTML(allOpps, f.serviceLine, 'setPipelineDept', {addFor:true})}
+  ${statusChipsHTML(f.serviceLine==='All' ? allOpps : allOpps.filter(o=>o.serviceLine===f.serviceLine), f.stage, 'setPipelineStatus')}`;
 
   const filterBar = `
   <div class="filter-bar">
-    <select class="select" onchange="setPipelineFilter('stage',this.value)">
-      <option value="All" ${f.stage==='All'?'selected':''}>All Stages</option>
-      ${STAGES.map(s=>`<option value="${s}" ${f.stage===s?'selected':''}>${stageLabel(s)}</option>`).join('')}
-    </select>
     <select class="select" onchange="setPipelineFilter('sector',this.value)">
       <option value="All">All Sectors</option>
       ${SECTORS.map(s=>`<option ${f.sector===s?'selected':''}>${s}</option>`).join('')}
@@ -77,7 +54,7 @@ function renderPipelineBody(){
       <option value="All" ${f.potential==='All'?'selected':''}>All Potential</option>
       ${Object.keys(PROB_LEVELS).map(lvl=>`<option value="${lvl}" ${f.potential===lvl?'selected':''}>${lvl} Potential</option>`).join('')}
     </select>
-    <div style="margin-left:auto;font-size:12px;color:var(--text-3);">${list.length} of ${currentYearOpps().length} opportunities (${CURRENT_YEAR()}) · ${fmtMoney(list.reduce((s,o)=>s+(Number(o.value)||0),0))} total value</div>
+    <div style="margin-left:auto;font-size:12px;color:var(--text-3);">${list.length} of ${currentYearOpps().length} (${CURRENT_YEAR()}) · ${fmtMoney(list.reduce((s,o)=>s+(Number(o.value)||0),0))} total · ${fmtMoney(list.filter(o=>o.stage==='Won').reduce((s,o)=>s+(Number(o.value)||0),0))} commissioned</div>
   </div>`;
 
   if(!currentYearOpps().length){
@@ -544,3 +521,45 @@ function openOppDrawer(id, fromList){
 }
 function closeDrawer(){ state.drillSpec = null; document.getElementById('modal-root').innerHTML=''; }
 function outcomeColor(o){ return o==='Won'?'var(--teal)':o==='Lost'?'var(--brick)':'var(--blue)'; }
+
+/* ---- Department split and status chips (Proposal Pipeline and Proposal Library) ---- */
+const DEPT_UI_COLORS = {'Consulting':'var(--brass)', 'Pulse':'#9F9AE3', 'Cross-Practice':'#811A1B'};
+const DEPT_ORDER = ['Consulting','Pulse','Cross-Practice'];
+/**
+ * Cards for Total and each department: proposals and their value, commissioned and its value.
+ * `recs` are opportunity-shaped ({serviceLine, value, stage, consultingSplitValue, pulseSplitValue}).
+ * Under the cards, commissioned value is shared out between Consulting and Pulse, with Cross-Practice
+ * deals split by the amounts entered on each deal.
+ */
+function deptSplitHTML(recs, active, setFn, opts){
+  opts = opts || {};
+  const v = o => Number(o.value)||0;
+  const cards = [{key:'All', label:'Total'}].concat(DEPT_ORDER.map(d=>({key:d, label:d}))).map(d=>{
+    const items = d.key==='All' ? recs : recs.filter(o=>o.serviceLine===d.key);
+    const won = items.filter(o=>o.stage==='Won');
+    const isActive = (active||'All')===d.key;
+    const color = d.key==='All' ? 'var(--line-bright)' : DEPT_UI_COLORS[d.key];
+    return `<div class="kpi-card dept-card ${isActive?'active':''}" data-dept="${d.key}" style="border-left:4px solid ${color};${isActive?'box-shadow:0 0 0 2px '+(d.key==='All'?'var(--text-1)':color)+' inset;':''}" onclick="${setFn}('${d.key}')" role="button" tabindex="0" aria-pressed="${isActive}">
+      ${opts.addFor && d.key!=='All' ? `<button class="btn-icon-add" title="New ${esc(d.label)} proposal" onclick="event.stopPropagation();openOppModal(null,'${d.key}')">+</button>` : ''}
+      <div class="kpi-label" style="margin-bottom:6px;">${esc(d.label)}</div>
+      <div class="dept-line"><span>Proposals</span><b>${items.length}</b><em>${fmtMoney(items.reduce((s,o)=>s+v(o),0))}</em></div>
+      <div class="dept-line won"><span>Commissioned</span><b>${won.length}</b><em>${fmtMoney(won.reduce((s,o)=>s+v(o),0))}</em></div>
+    </div>`;
+  }).join('');
+  const won = recs.filter(o=>o.stage==='Won');
+  let c = 0, p = 0, unsplit = 0;
+  won.forEach(o=>{ const d = deptContribution(o); c += d.consulting; p += d.pulse; if(o.serviceLine==='Cross-Practice' && !hasDeptSplit(o)) unsplit += v(o); });
+  const tot = c + p, cPct = tot ? Math.round(c/tot*100) : 0;
+  const bar = `<div class="dept-vs" ${tipAttr('Commissioned value by department', [['Consulting', fmtMoney(c)+(tot?' ('+cPct+'%)':'')],['Pulse', fmtMoney(p)+(tot?' ('+(100-cPct)+'%)':'')]].concat(unsplit?[['Cross-Practice not split yet', fmtMoney(unsplit)]]:[]), 'Cross-Practice deals count toward Consulting and Pulse by the amounts entered on each deal.')}>
+    <div class="dept-vs-head"><span>Commissioned: <b style="color:var(--brass)">Consulting ${fmtMoney(c)}</b> vs. <b style="color:#9F9AE3">Pulse ${fmtMoney(p)}</b></span>${unsplit?`<span style="color:var(--text-3);">Cross-Practice not split yet: ${fmtMoney(unsplit)}</span>`:''}</div>
+    <div class="dept-vs-bar"><div style="width:${tot?cPct:50}%;background:var(--brass);"></div><div style="width:${tot?100-cPct:50}%;background:#9F9AE3;"></div></div>
+  </div>`;
+  return `<div class="kpi-row dept-row dept-split">${cards}</div>${bar}`;
+}
+/** Status chips with counts: All, Pending, Commissioned, Lost. */
+function statusChipsHTML(recs, active, setFn){
+  const n = st => st==='All' ? recs.length : recs.filter(o=>o.stage===st).length;
+  return `<div class="status-chips" role="group" aria-label="Filter by status">${['All'].concat(STAGES).map(st=>`<div class="chip ${(active||'All')===st?'active':''}" onclick="${setFn}('${st}')">${st==='All'?'All statuses':esc(stageLabel(st))} <span class="chip-count">${n(st)}</span></div>`).join('')}</div>`;
+}
+function setPipelineDept(k){ setPipelineFilter('serviceLine', k); }
+function setPipelineStatus(k){ setPipelineFilter('stage', k); }

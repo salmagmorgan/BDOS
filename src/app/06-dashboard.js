@@ -237,7 +237,7 @@ function renderDashboard(){
         </div>`;
       }).join('')}
       <div class="hairline"></div>
-      <div style="font-size:12px;color:var(--text-2);">No ${CURRENT_YEAR()} target is on record. <a style="color:var(--brass-bright);cursor:pointer;" onclick="openTargetModal()">Set one</a> to track attainment. Deal-level detail for ${CURRENT_YEAR()} is in the Opportunity Pipeline.</div>
+      <div style="font-size:12px;color:var(--text-2);">No ${CURRENT_YEAR()} target is on record. <a style="color:var(--brass-bright);cursor:pointer;" onclick="openTargetModal()">Set one</a> to track attainment. Deal-level detail for ${CURRENT_YEAR()} is in the Proposal Pipeline.</div>
     ` : `<div class="empty" style="padding:20px 10px;"><div class="empty-sub">No company target set for ${CURRENT_YEAR()} yet. Set one to see won revenue and weighted pipeline tracked against it.</div><button class="btn btn-primary btn-sm" onclick="openTargetModal()">${ICONS.plus} Set Target</button></div>`}
   </div>`;
 
@@ -423,7 +423,7 @@ function openStartYearModal(){
     <div class="modal" style="width:560px;">
       <div class="modal-head"><div class="modal-title">Start ${next}</div><div class="close-x" onclick="closeModal()">${ICONS.x}</div></div>
       <div class="modal-body">
-        <div style="font-size:13px;color:var(--text-2);line-height:1.65;margin-bottom:16px;">This opens <b style="color:var(--text-1);">${next}</b> as a fresh set of sheets — the Executive Center, Opportunity Pipeline, Proposals to Prepare, Proposal Library, Pipeline Forecast and Performance &amp; Analytics all switch to ${next} and start empty. <b style="color:var(--text-1);">${latest}</b> stays exactly as it is: pick it from the year menu at the top any time.${pendingPrev?` ${pendingPrev} ${latest} proposal${pendingPrev===1?' is':'s are'} still pending; they stay in ${latest} — update them there, and set a ${next} expected close date on any you win in ${next} so the revenue counts toward ${next}.`:''}</div>
+        <div style="font-size:13px;color:var(--text-2);line-height:1.65;margin-bottom:16px;">This opens <b style="color:var(--text-1);">${next}</b> as a fresh set of sheets — the Executive Center, Proposal Pipeline, Proposals to Prepare, Proposal Library, Pipeline Forecast and Performance &amp; Analytics all switch to ${next} and start empty. <b style="color:var(--text-1);">${latest}</b> stays exactly as it is: pick it from the year menu at the top any time.${pendingPrev?` ${pendingPrev} ${latest} proposal${pendingPrev===1?' is':'s are'} still pending; they stay in ${latest} — update them there, and set a ${next} expected close date on any you win in ${next} so the revenue counts toward ${next}.`:''}</div>
         ${ongoingProjectsHTML(latest, next)}
         ${exist ? `<div class="section-note" style="margin-bottom:0;">A ${next} target of <b>${fmtMoney(exist.total)}</b> is already saved (from the Pipeline Forecast planner) — it will be used.</div>` : `
         <div class="field-row">
