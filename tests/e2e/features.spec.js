@@ -600,6 +600,10 @@ test('Proposal Pipeline and Library split by department and status; Historical B
   const total = page.locator('.dept-card[data-dept="All"]');
   await expect(total.locator('.dept-line').first()).toContainText(String(n.all));
   await expect(total.locator('.dept-line.won')).toContainText(String(n.won));
+  const hit = await page.evaluate(() => ['All', 'Consulting', 'Pulse', 'Cross-Practice'].map((d) => hitStats(currentYearOpps().filter((o) => d === 'All' || o.serviceLine === d)).vol));
+  for (const [i, d] of ['All', 'Consulting', 'Pulse', 'Cross-Practice'].entries()) {
+    await expect(page.locator(`.dept-card[data-dept="${d}"] .dept-line.hit b`)).toHaveText(`${hit[i]}%`);
+  }
   await page.locator('.dept-card[data-dept="Pulse"]').click();
   await expect(page.locator('.dept-card[data-dept="Pulse"] .dept-line.won')).toContainText(n.pulseWonVal);
   await expect(page.locator('#view-root tbody tr.row')).toHaveCount(n.pulse);

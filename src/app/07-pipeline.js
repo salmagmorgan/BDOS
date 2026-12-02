@@ -544,6 +544,8 @@ function deptSplitHTML(recs, active, setFn, opts){
       <div class="kpi-label" style="margin-bottom:6px;">${esc(d.label)}</div>
       <div class="dept-line"><span>Proposals</span><b>${items.length}</b><em>${fmtMoney(items.reduce((s,o)=>s+v(o),0))}</em></div>
       <div class="dept-line won"><span>Commissioned</span><b>${won.length}</b><em>${fmtMoney(won.reduce((s,o)=>s+v(o),0))}</em></div>
+      ${(()=>{ const h = hitStats(items);
+        return `<div class="dept-line hit" ${tipAttr(d.label+' hit rate', [['By number', h.vol==null?'—':`${h.vol}% (${h.won} of ${h.sent})`],['By value', h.val==null?'—':`${h.val}% (${fmtMoney(h.wonVal)} of ${fmtMoney(h.sentVal)})`],['Still pending', h.pending]], 'Commissioned ÷ all proposals sent. Pending proposals count as not won yet.')}><span>Hit rate</span><b>${h.vol==null?'—':h.vol+'%'}</b><em>${h.val==null?'by value —':'by value '+h.val+'%'}</em></div>`; })()}
     </div>`;
   }).join('');
   // The bar follows the selected card: all departments, or how Cross-Practice work is shared out.
